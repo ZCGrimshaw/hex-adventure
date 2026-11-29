@@ -245,7 +245,7 @@
 <div id="toast" class="ui"><span id="toastText"></span></div>
 <div id="bottom" class="ui">
   <div id="actions"></div>
-  <div id="bagbar" class="panel"><div id="spellrow"><div id="spells"></div><button class="btn" id="bookBtn" data-tip="Spellbook: see the spells you know. At a shrine you choose which ones to carry">SPELLBOOK<small style="display:block;font-size:9px;font-weight:400" id="bookSub"></small></button><button class="btn" id="stashBtn" style="display:none">STASH<small style="display:block;font-size:9px;font-weight:400">take items &middot; key T</small></button></div><div id="itemrow"><div id="bag"></div><button class="btn alt" id="craftBtn" data-tip="Craft: turn materials from your bag into tools, potions, bombs and arrows (key C)">CRAFT<small style="display:block;font-size:9px;font-weight:400">key C</small></button><button class="btn" id="skillBtn" data-tip="Skills: spend skill points from levelling up on your skill tree (key K)">SKILLS<small style="display:block;font-size:9px;font-weight:400">key K</small></button></div></div>
+  <div id="bagbar" class="panel"><div id="spellrow"><div id="toolSlot" class="slot" style="width:52px;height:52px;cursor:pointer" data-tip="Tool slot: keep one tool here so it does not use bag space. Tap to use it, double tap to put it back in your bag"></div><div id="spells"></div><button class="btn" id="bookBtn" data-tip="Spellbook: see the spells you know. At a shrine you choose which ones to carry">SPELLBOOK<small style="display:block;font-size:9px;font-weight:400" id="bookSub"></small></button><button class="btn" id="stashBtn" style="display:none">STASH<small style="display:block;font-size:9px;font-weight:400">take items &middot; key T</small></button></div><div id="itemrow"><div id="bag"></div><button class="btn alt" id="craftBtn" data-tip="Craft: turn materials from your bag into tools, potions, bombs and arrows (key C)">CRAFT<small style="display:block;font-size:9px;font-weight:400">key C</small></button><button class="btn" id="skillBtn" data-tip="Skills: spend skill points from levelling up on your skill tree (key K)">SKILLS<small style="display:block;font-size:9px;font-weight:400">key K</small></button></div></div>
 </div>
 <div id="battle" class="modal"><div class="bx">
   <canvas id="bc" width="160" height="84"></canvas>
@@ -338,12 +338,14 @@
     rebirth: { name: 'Draught of Rebirth', d: 'Drink it when you choose: refunds every skill point in your tree' },
     key:     { name: 'Old key', d: 'Opens a locked vault' },
     vine:    { name: 'Vine', d: 'Crafting: twist 2 into rope' },
-    rope:    { name: 'Rope', d: 'Crafting: ladders and rafts' },
+    rope:    { name: 'Rope', d: 'Crafting: rafts, packs and more' },
     flint:   { name: 'Flint', d: 'Crafting: torches and bombs' },
     iron:    { name: 'Iron ore', d: 'Reinforce armor, or craft a pickaxe' },
     crystal: { name: 'Crystal shard', d: 'Absorb for magic, or craft a crystal key' },
     torch:   { name: 'Torch', d: 'Lights a dark cave' },
     pickaxe: { name: 'Pickaxe', d: 'Smashes boulders. Never used up', size: 2 },
+    setrec:  { name: 'Obsidian Set recipe', d: 'A smith\'s diagram for one piece of the Obsidian Set. Read it to learn the piece, then forge it at any blacksmith' },
+    clasp:   { name: 'Clasp of Salvation', d: 'If you fall in battle, it shatters instead of you losing your gear: you keep everything you carry. Works on its own. You can only carry one' },
     shovel:  { name: 'Shovel', d: 'Dig up any grass hex you stand on for buried goodies. Wears out after 20 digs', size: 2 },
     obsidian:{ name: 'Obsidian', d: 'Volcanic glass. Temper your weapon with it for +2 attack, beyond what a smith can do (up to 3 times)' },
     potato:  { name: 'Potato', d: 'A dug-up potato. Restores a little health' },
@@ -368,6 +370,7 @@
     { id: 'bomb', needs: { flint: 1, stone: 1, iron: 1 } },
     { id: 'pickaxe', needs: { wood: 1, iron: 2 }, skill: ['artisan', 1] },
     { id: 'shovel', needs: { wood: 2, iron: 1 } },
+    { id: 'clasp', needs: {}, gems: 2, tiles: 187, gemsFound: 30, one: 1 },
     { id: 'raft', needs: { wood: 3, rope: 1 }, skill: ['artisan', 2] },
     { id: 'ckey', needs: { crystal: 3 }, skill: ['artisan', 2] },
     { id: 'beacon', needs: { crystal: 4 }, unl: 'warp' },
@@ -505,6 +508,8 @@
     crystal: [["....c.....","...cCc....","...cCc..c.","..ccCcc.cC","..cCccc.cc","..ccccc.cc","..ccccc...","...ccc...."], { c: '#3ac8e0', C: '#e0ffff' }],
     seestone: [["...pppp...","..pPPPPp..",".pPwwPPPp.",".pPwePPPp.",".pPPPeePp.",".pPPPPPPp.","..pPPPPp..","...pppp..."], { p: '#4a2a9a', P: '#9a6aff', w: '#ffffff', e: '#e8d8ff' }],
     torch: [["....y.....","...yfy....","...fyf....","...fff....","....w.....","....w.....","....w.....","....w.....","....w....."], { w: '#8a5a2a', f: '#ff6a1a', y: '#ffe14a' }],
+    setrec: [["..wwwwww..",".wWWWWWWw.",".wWkkWWWw.",".wWkpkWWw.",".wWWkkWWw.",".wWWWWWWw.","..wwwwww.."], { w: '#c8b890', W: '#f0e6c8', k: '#2a1a3a', p: '#8a6ac8' }],
+    clasp: [["...yyyy...","..yYwwYy..",".yYwccwYy.",".ywcCCcwy.",".ywcCCcwy.",".yYwccwYy.","..yYwwYy..","...yyyy..."], { y: '#b8862a', Y: '#f8d860', w: '#ffffff', c: '#2a9ae0', C: '#9ae8ff' }],
     shovel: [["........ss",".......sSs","......w.s.",".....w....","....w.....","..ssw.....",".sSSs.....","sSSs......",".ss......."], { s: '#a8b0b8', S: '#e0e6ec', w: '#8a5a2a' }],
     obsidian: [["...kk.....","..kKkk....",".kKpkkk...",".kkpKkkk..","..kkkkPk..","...kkkk...","....kk...."], { k: '#1a1424', K: '#4a3a6a', p: '#7a5aa8', P: '#c8a8ff' }],
     potato: [["..........","...bbbb...","..bBbbbb..",".bbbbdbbb.",".bbdbbbbb.","..bbbbbb..","...bbbb..."], { b: '#a8803a', B: '#d8b060', d: '#5a3a1a' }],
@@ -565,7 +570,7 @@
     { id: 'mule', br: 2, name: 'Pack Mule', max: 2, cost: [2, 3], d: (r) => '+' + Math.min(r, 8) + ' bag slots (bag can reach 14)' },
     { id: 'flee', br: 2, name: 'Fleet Foot', max: 3, cost: [1, 2, 3], d: (r) => '+' + 10 * r + '% chance to run from battle' },
     { id: 'trap', br: 2, name: 'Trap Sense', max: 2, cost: [1, 2], d: (r) => r >= 2 ? 'traps cannot hurt you' : 'traps do half damage' },
-    { id: 'artisan', br: 2, name: 'Artisan', max: 3, cost: [2, 3, 4], d: (r) => ['', 'craft pickaxes and ladders', 'also craft rafts, crystal keys and crystal bombs', 'also craft pack upgrades'][Math.min(r, 3)] },
+    { id: 'artisan', br: 2, name: 'Artisan', max: 3, cost: [2, 3, 4], d: (r) => ['', 'craft pickaxes', 'also craft rafts, crystal keys and crystal bombs', 'also craft pack upgrades'][Math.min(r, 3)] },
     { id: 'gems', br: 2, name: 'Gem Hunter', max: 1, cost: [4], d: (r) => 'more space gem veins in caves, +1 gem from every guardian and boss' },
   ];
   const BRANCH = [['WARRIOR', '#ff8a6a'], ['MAGE', '#b89aff'], ['EXPLORER', '#7dff8f']];
@@ -622,10 +627,10 @@
 
   const xpNeed = (l) => Math.round(16 * Math.pow(l, 1.45) * Math.pow(1.5, (P && P.awk) || 0));
   const gsum = (k) => { let s = 0; for (const sl in P.eq) if (P.eq[sl]) s += P.eq[sl][k] || 0; return s; };
-  const maxHP = () => 30 + 6 * (P.lvl - 1) + gsum('hp') + P.bHp + 8 * sk('tough');
+  const maxHP = () => 30 + 6 * (P.lvl - 1) + gsum('hp') + P.bHp + 8 * sk('tough') + setHp();
   const maxMP = () => 8 + 2 * (P.lvl - 1) + gsum('mp') + 4 * sk('mind');
-  const pAtk = () => 3 + (P.lvl - 1) + gsum('atk') + P.bAtk + 2 * sk('str');
-  const pDef = () => gsum('def') + sk('skin') - (P.curse && S.revealed < P.curse.until ? P.curse.def : 0);
+  const pAtk = () => 3 + (P.lvl - 1) + gsum('atk') + P.bAtk + 2 * sk('str') + setAtk();
+  const pDef = () => gsum('def') + sk('skin') + setDef() - (P.curse && S.revealed < P.curse.until ? P.curse.def : 0);
   const curTile = () => tiles.get(key(guy.q, guy.r));
   const monAt = (q, r) => mons.get(key(q, r));
   const BLOCK = { lava: 1, nest: 1, obelisk: 1, wall: 1, bear: 1, chasm: 1, burning: 1, blaze: 1, ice: 1, vault: 1, cave: 1, boulder: 1, cliff: 1, lake: 1, cdoor: 1 };
@@ -709,7 +714,8 @@
     hudDirty = true; if (stashOpen) renderStash();
   }
   const canStash = (e) => stashSlots(S.stash.concat([e])) <= S.stashCap;
-  const countOf = (id, withStash) => P.bag.filter(x => x === id).length + (withStash ? S.stash.filter(x => x === id).length : 0);
+  const TOOLS = { shovel: 1, pickaxe: 1 };
+  const countOf = (id, withStash) => P.bag.filter(x => x === id).length + (P.tool === id ? 1 : 0) + (withStash ? S.stash.filter(x => x === id).length : 0);
   const toLoot = (e) => typeof e === 'string' ? { kind: 'item', id: e } : e;
   const atShrine = () => !!curTile() && curTile().type === 'shrine';
   function giveItem(e) {
@@ -812,7 +818,7 @@
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 105;
+  const BUILD = 106;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -1242,6 +1248,8 @@
     if (k === 'claim' && q && questProg(q)[2]) {
       if (q.type === 'slay') takeItems('trophy', 1); if (q.type === 'fetch' || q.type === 'craft') takeItems(q.id, q.need);
       P.gold += gm(q.gold); stats.gold += q.gold; P.sp += q.sp; const g = makeGear(S.revealed, 2); curTile().loot.push(g); stats.quests = (stats.quests || 0) + 1; S.quest = null; hudDirty = true;
+      if (S.revealed >= 187 && !countOf('clasp', true) && rnd() < .3) curTile().loot.push({ kind: 'item', id: 'clasp' });
+      if (S.revealed >= 69 && rnd() < .3) dropSetRecipe(curTile());
       if (q.gem) later(() => addGems(1, 'A gift from the royal treasury.'), 1200);
       closeShop(); cheer('quest', 'Quest complete: ' + q.title + '!', ['"' + pick(['You have the thanks of the whole kingdom!', 'Songs will be sung of this day!', 'I knew you were the one the moment you walked in!', 'Kneel... and rise, Champion of the Realm!']) + '"', '+' + q.gold + ' gold', 'A piece of royal gear: ' + g.name + ' (it waits at your feet)', ...(q.sp ? ['+1 skill point'] : []), ...(q.gem ? ['A space gem from the royal treasury'] : [])], '&#128081;');
     }
@@ -1579,6 +1587,7 @@
     t.type = 'opened'; stats.chests++;
     const d = curD(), g = Math.max(1, Math.round((ri(4, 10) + Math.floor(d / 6)) * (ripe ? 1.5 : rot ? .5 : 1))); P.gold += gm(g); stats.gold += g;
     t.loot.push(randItem(d)); if (!rot && rnd() < 0.5) t.loot.push(randItem(d)); if (ripe) t.loot.push(randItem(d)); if (!rot && rnd() < 0.32 + .1 * sk('luck') + (ripe ? .2 : 0)) t.loot.push(makeGear(d));
+      if (!rot && d >= 69 && rnd() < (ripe ? .08 : .03)) dropSetRecipe(t);
     maybeKey(t);
     if (t.vault) { t.vault = false; P.gold += gm(g * 2); stats.gold += g * 2; t.loot.push(makeGear(d, 2)); }
     if (t.rich) { t.rich = false; P.gold += gm(g); stats.gold += g; t.loot.push(makeGear(d, 1)); t.loot.push({ kind: 'item', id: pick(['hpot', 'mpot']) }); }
@@ -2102,6 +2111,9 @@
   function craftCheck(r) {
     const atS = stashReach();
     const lk = recipeLock(r); if (lk) return 'Needs ' + lk;
+    if (r.gemsFound && S.gems < r.gemsFound) return 'Needs a higher enlightenment';
+    if (r.one && countOf(r.id, true)) return 'You can only have one';
+    if (r.gems && gemBal() < r.gems) return 'Needs ' + r.gems + ' space gems to spend';
     for (const k in r.needs) if (have(k, atS) < r.needs[k]) return 'Missing ' + ITEMS[k].name.toLowerCase();
     if (AMMO[r.id]) return '';
     let freed = 0; for (const k in r.needs) if (!AMMO[k]) freed += Math.min(r.needs[k], countOf(k, false)) * isize(k);
@@ -2111,6 +2123,7 @@
   }
   function craft(id) {
     const r = RECIPES.find(x => x.id === id); if (!r || craftCheck(r)) return false;
+    if (r.gems) { S.gemsSpent = (S.gemsSpent || 0) + r.gems; }
     for (const k in r.needs) for (let n = 0; n < r.needs[k]; n++) { if (AMMO[k]) { P.ammo[k]--; continue; } const i = P.bag.indexOf(k); if (i >= 0) P.bag.splice(i, 1); else S.stash.splice(S.stash.indexOf(k), 1); }
     if (AMMO[id]) P.ammo[id] = ammo(id) + (r.n || 1); else if (!giveItem(id)) S.stash.push(id);
     P.seen[id] = 1; P.known[id] = 1; stats.crafted++; bagSel = null;
@@ -2131,9 +2144,9 @@
   ];
   function dig(t) {
     if (!t || t.type !== 'grass' || t.dug || S.cave) return;
-    const i = P.bag.indexOf('shovel'); if (i < 0) return;
+    const i = P.bag.indexOf('shovel'); if (i < 0 && P.tool !== 'shovel') return;
     t.dug = true; stats.digs = (stats.digs || 0) + 1; P.digs = (P.digs || 20) - 1;
-    if (P.digs <= 0) { P.bag.splice(i, 1); P.digs = 20; later(() => toast('Your shovel snaps in half! Time to make a new one.'), 900); }
+    if (P.digs <= 0) { if (P.tool === 'shovel') P.tool = null; else P.bag.splice(i, 1); P.digs = 20; later(() => toast('Your shovel snaps in half! Time to make a new one.'), 900); }
     const w = toWorld(t.q, t.r), d = S.revealed, row = wpick(DIGC.map((r, k) => [k, r[0]])), [, say, get] = DIGC[row]; burst(w.x, w.y, 14, ['#8a6a3a', '#5a3a1e', '#c8a060'], 40, -30);
     let msg = say(); const got = get ? get() : null;
     if (got && typeof got === 'object') { t.loot.push(got); msg += ' ' + ITEMS[got.id].name + '!'; }
@@ -2144,11 +2157,17 @@
     else if (got === 'earthsplitter') { const g = makeGear(d + 60, 3, 'weapon'); g.name = 'The Earthsplitter'; g.atk = Math.round(g.atk * 1.4) + 4; g.el = 'earth'; g.elv = 2; g.col = '#d0a868'; g.unique = 1; t.loot.push(g); flash = .6;
       cheer('dig', 'You found THE EARTHSPLITTER!', ['A legendary sword, buried long ago', 'Earth-enchanted (level II) and fiercely strong', 'There is only one in the whole world. And it is yours'], '&#9876;'); }
     else if (got === 'ambush') { const m = makeMonster(d + 5); m.name = 'Angry ' + m.base.n; placeMon(m, t.q, t.r); later(() => startBattle(m, 'ambush'), 300); }
-    toast(msg + (P.bag.includes('shovel') ? ' (shovel: ' + P.digs + ' digs left)' : '')); hudDirty = true;
+    toast(msg + (countOf('shovel') ? ' (shovel: ' + P.digs + ' digs left)' : '')); hudDirty = true;
   }
+  function useTool() {
+    const id = P.tool; if (!id || B || S.state !== 'play' || guy.mv) return;
+    if (id === 'shovel') { const t = curTile(); if (t && t.type === 'grass' && !t.dug && !S.cave) dig(t); else toast(S.cave ? 'The rock is too hard to dig here' : t && t.dug ? 'You already dug here' : 'You can only dig on grass'); }
+    if (id === 'pickaxe') { const b = DIRS.map(([a, c]) => tiles.get(key(guy.q + a, guy.r + c))).find(x => x && x.type === 'boulder'); if (b) smashBoulder(b); else toast('Stand next to a boulder to smash it'); }
+  }
+  function toolToBag() { if (!P.tool) return; if (bagUsed() + isize(P.tool) > P.bagCap) return toast('No room in your bag'); P.bag.push(P.tool); toast(ITEMS[P.tool].name + ' goes back in your bag'); P.tool = null; hudDirty = true; }
   function stepHazards() {   // called once per step
     if (S.cave) return; const hot = DIRS.some(([a, b]) => { const n = tiles.get(key(guy.q + a, guy.r + b)); return n && n.type === 'lava'; });
-    if (hot && !atShrine()) { const dmg = Math.max(2, Math.round(maxHP() * .05)); P.hp = Math.max(1, P.hp - dmg); toast('The lava vent scorches you for ' + dmg + '! Freeze it with Frost to make it safe.'); hudDirty = true; }
+    if (hot && !atShrine() && !fullObs()) { const dmg = Math.max(2, Math.round(maxHP() * .05)); P.hp = Math.max(1, P.hp - dmg); toast('The lava vent scorches you for ' + dmg + '! Freeze it with Frost to make it safe.'); hudDirty = true; }
     for (const t of tiles.values()) if (t.type === 'nest' && hd(t.q - guy.q, t.r - guy.r) <= 7 && ++t.nt >= 10) {
       t.nt = 0; const free = DIRS.map(([a, b]) => tiles.get(key(t.q + a, t.r + b))).filter(n => n && !blocked(n) && !monAt(n.q, n.r) && !SPECIAL[n.type]);
       if (free.length && [...mons.values()].length < 40) { const n = pick(free), m = makeMonster(curD()); m.roam = true; placeMon(m, n.q, n.r); toast('Something crawls out of the monster nest!'); }
@@ -2164,7 +2183,7 @@
     cheer('curse', 'The obelisk has marked you!', ['A cold curse grips you: -' + lose + ' defense for the next 30 tiles you explore', 'But power floods in too: ' + (b === 'atk' ? '+2 attack' : '+12 max health') + ', for the rest of your run', 'Dark bargains have a way of paying off... eventually'], '&#128126;');
   }
   // ---------- bag item options ----------
-  const USE = { potato: 'eat', pack: 'add bag slot', shroom: 'eat', berries: 'eat', meat: 'eat', fish: 'eat raw', cooked: 'eat', water: 'drink', hpot: 'drink', mpot: 'drink', stew: 'eat', wood: 'make camp', crystal: 'absorb' };
+  const USE = { setrec: 'read', potato: 'eat', pack: 'add bag slot', shroom: 'eat', berries: 'eat', meat: 'eat', fish: 'eat raw', cooked: 'eat', water: 'drink', hpot: 'drink', mpot: 'drink', stew: 'eat', wood: 'make camp', crystal: 'absorb' };
   function itemOptions(i) {
     const e = P.bag[i], O = [];
     if (e === undefined) return O;
@@ -2226,6 +2245,7 @@
     if (id === 'torch' || id === 'ttorch') { const c = near('cave');
       O.push({ label: 'Use: light the cave', sub: 'the torch is used up', better: !!c, off: !c && 'Stand next to a dark cave', run() { spend(); lightCave(c); } }); }
     if (id === 'obsidian') { const w = P.eq.weapon; O.push({ label: 'Use: temper your weapon', sub: w ? '+2 attack to ' + w.name + ' (' + (w.obs || 0) + '/3)' : '', better: !!w && (w.obs || 0) < 3, off: !w ? 'Equip a weapon first' : (w.obs || 0) >= 3 && 'This weapon cannot take any more obsidian', run() { spend(); w.atk += 2; w.obs = (w.obs || 0) + 1; hudDirty = true; toast(w.name + ' is tempered with obsidian: ATK ' + w.atk); } }); }
+    if (TOOLS[id] && !P.tool) O.push({ label: 'Put in the tool slot', sub: 'frees up ' + isize(id) + ' bag slots', run() { const k = P.bag.indexOf(id); if (k >= 0) { P.bag.splice(k, 1); P.tool = id; bagSel = null; hudDirty = true; toast(ITEMS[id].name + ' hangs from your belt now'); } } });
     if (id === 'pickaxe') { const b = near('boulder');
       O.push({ label: 'Use: smash boulder', sub: 'the pickaxe is kept', better: !!b, off: !b && 'Stand next to a boulder', run() { smashBoulder(b); } }); }
     if (id === 'ladder') { const c = near('cliff');
@@ -2265,6 +2285,7 @@
     const mana = (n) => { const b = P.mp; P.mp = Math.min(mm, P.mp + Math.round(n)); return P.mp - b; };
     let msg;
     switch (id) {
+      case 'setrec': { const left = OBS_SET.filter(sl => !(P.recipes || {})[sl]); if (!left.length) { P.gold += 60; msg = 'You already know every piece. You sell the diagram for 60 gold'; break; } const sl = pick(left); P.recipes = P.recipes || {}; P.recipes[sl] = 1; msg = 'You learn to forge the ' + OBS_NAME[sl] + '! Any blacksmith can make it for you'; break; }
       case 'potato': msg = 'You eat a potato: +' + heal(8 + mh * .1) + ' HP'; break;
       case 'berries': msg = 'You eat berries: +' + heal(6 + mh * .08) + ' HP'; break;
       case 'meat': msg = 'You eat meat: +' + heal(10 + mh * .16) + ' HP'; break;
@@ -2340,6 +2361,7 @@
     const m = B.m; let d = Math.max(1, Math.round(m.atk * mult * (.85 + .3 * rnd()) - pDef() * .5));
     if (B.defend) d = Math.max(1, Math.round(d * (P.eq.shield ? .3 : .45)));
     if (sk('ward') && P.mp > 0) d = Math.max(1, Math.round(d * (1 - Math.min(.75, .08 * sk('ward')))));
+    if (fullObs() && mel(m) === 'fire') d = Math.max(1, Math.round(d * .7));
     P.hp = Math.max(0, P.hp - d); stats.taken += d; B.hitP = gt; B.lunge = { who: 'm', t: gt }; fx(d, 'p', '#ff6a6a');
     blog(m.name + ' ' + (verb || 'hits you') + ' for ' + d + (B.defend ? ' (blocked)' : '') + '.');
   }
@@ -2505,6 +2527,8 @@
       later(() => addGems(ri(3, 5) + sk('gems'), 'Torn from the boss\'s crown.'), 2600);
       stats.bosses++; t.type = 'lairdone'; P.hp = maxHP(); P.mp = maxMP();
       t.loot.push(makeGear(d, 2)); t.loot.push(makeGear(d, 2)); t.loot.push({ kind: 'item', id: 'hpot' });
+      if (S.revealed >= 187 && !countOf('clasp', true) && rnd() < .35) { t.loot.push({ kind: 'item', id: 'clasp' }); blog('Among the hoard: a Clasp of Salvation!'); }
+      if (S.revealed >= 69 && rnd() < .4) dropSetRecipe(t);
       P.sp += 2; blog('The mists part! +2 skill points, and you are fully healed.'); cheer('boss', m.name + ' is DEFEATED!', ['The mist lifts and the land is yours to explore again', '+2 skill points to spend (press K)', 'Space gems torn from its crown', 'Two pieces of fine gear and a potion lie in the lair', 'A rune of power: +1 spell point'], '&#128081;');
       S.boss.dead = true; S.boss = null; S.nextBoss = S.revealed + 50 + ri(0, 8); later(learnSpell, 2000);
     }
@@ -2520,8 +2544,10 @@
     S.deaths++;
     let t = curTile(), inCave = !!S.cave;
     if (inCave) { const ent = S.cave.entrance; exitCave(true, true); t = tiles.get(key(ent.q, ent.r)); }
-    for (const s in P.eq) if (P.eq[s]) { t.loot.push(P.eq[s]); P.eq[s] = null; }
-    P.bag.forEach(e => t.loot.push(toLoot(e))); P.bag = [];
+    const ci = P.bag.indexOf('clasp'), saved = ci >= 0;
+    if (saved) { P.bag.splice(ci, 1); stats.clasps = (stats.clasps || 0) + 1; }
+    else { for (const s in P.eq) if (P.eq[s]) { t.loot.push(P.eq[s]); P.eq[s] = null; }
+    P.bag.forEach(e => t.loot.push(toLoot(e))); P.bag = []; }
     if (t.loot.length) t.grave = true;
     const half = Math.floor(P.xp / 2); P.xp -= half;
     if (inCave) { t.graveXp = (t.graveXp || 0) + half; t.grave = true; } else { m.heldXp += half; m.hp = Math.min(m.maxHp, m.hp + Math.round((m.maxHp - m.hp) * .5)); }
@@ -2529,7 +2555,8 @@
     guy.q = S.cp.q; guy.r = S.cp.r; const w = toWorld(guy.q, guy.r); guy.x = w.x; guy.y = w.y; guy.mv = null; guy.target = null; guy.prev = null; if (pet) { pet.q = guy.q; pet.r = guy.r; pet.x = w.x - 10; pet.y = w.y; pet.hp = pet.max; }
     P.hp = maxHP(); P.mp = maxMP(); flash = 1; cam.x = w.x; cam.y = w.y - 6; later(saveNow, 50);
     if (!TEST && pname.length < 2) later(() => askName(() => {}), 1200);
-    toast((inCave ? 'The cave collapsed. Your gear and lost XP wait at its entrance. ' : 'You wake at the checkpoint. Your gear lies where you fell, your stash is safe. ') + '(' + (skullCap() - S.deaths) + ' lives left)'); hudDirty = true;
+    if (saved) later(() => cheer('clasp', 'The Clasp of Salvation shattered!', ['As you fell, it burst into blue light and wrapped around you', 'You kept all your gear and everything in your bag', 'It is gone now. Find or craft another'], '&#128735;'), 800);
+    toast((saved ? 'The Clasp of Salvation shatters, and your gear stays with you. ' : inCave ? 'The cave collapsed. Your gear and lost XP wait at its entrance. ' : 'You wake at the checkpoint. Your gear lies where you fell, your stash is safe. ') + '(' + (skullCap() - S.deaths) + ' lives left)'); hudDirty = true;
   }
   function saveRun() {
     let lb = []; try { lb = JSON.parse(localStorage.getItem('hexworld_g3_lb') || '[]'); } catch (e) {}
@@ -4453,6 +4480,7 @@
     for (let i = used; i < P.bagCap; i++) b += '<div class="slot empty"></div>';
     for (const [pk, nm, tip] of [['brick', 'Brick', 'Bricks (pouch, not your bag). Click on a cave rope tile to brace it open for one more visit'], ['sbrick', 'Shrine brick', 'Shrine bricks (pouch). Click while standing on a shrine to set one. Three open a Higher Realm']]) if (P[pk] > 0) b += '<div class="slot pouch" data-pouch="' + pk + '" title="' + tip + '">' + img(ICONURL[pk]) + '<span class="n">' + nm + ' x' + P[pk] + '</span></div>';
     if (renderHud.bagH !== b) { renderHud.bagH = b; $('bag').innerHTML = b; }
+    { const th = P.tool ? '<img src="' + ICONURL[P.tool] + '" style="width:36px;height:36px;image-rendering:pixelated"><b style="position:absolute;bottom:1px;left:0;right:0;font-size:9px">' + (P.tool === 'shovel' ? (P.digs || 20) + ' digs' : ITEMS[P.tool].name) + '</b>' : '<span style="font-size:9px;opacity:.6">TOOL</span>'; if (renderHud.toolH !== th) { renderHud.toolH = th; $('toolSlot').innerHTML = th; $('toolSlot').style.position = 'relative'; $('toolSlot').style.display = 'flex'; $('toolSlot').style.alignItems = 'center'; $('toolSlot').style.justifyContent = 'center'; } }
     if (bagSel !== null && (P.bag[bagSel] === undefined || B)) bagSel = null;
     const A = bagSel !== null ? itemOptions(bagSel) : guy.mv || aim ? [] : actionsFor(curTile()); renderHud.A = A;
     { const ah = A.map((a, i) => '<button class="act' + (a.off ? ' off' : '') + (a.buy ? ' buy' : '') + (a.hot ? ' hot' : '') + '" data-a="' + i + '">' + a.label + (a.better ? ' &#9650;' : '') + '<small>' + (a.off || a.sub) + '</small></button>').join(''); if (renderHud.actH !== ah) { renderHud.actH = ah; $('actions').innerHTML = ah; } }
@@ -4491,6 +4519,8 @@
     $('bag').addEventListener('click', (e) => { const pc = e.target.closest('[data-pouch]'); if (!pc || B || S.state !== 'play' || guy.mv) return; const ct = curTile();
       if (pc.dataset.pouch === 'brick') { if (ct && ct.type === 'caveexit' && S.cave) braceCave(); else toast('Bricks brace a cave: stand on the rope tile inside a cave and brace it'); }
       else if (ct && ct.type === 'shrine' && !S.realm) setShrineBrick(ct); else toast('Shrine bricks are set into a shrine. Three open a Higher Realm'); });
+    $('toolSlot').onclick = () => { if (dblTap('tool')) { clearTimeout(useTool.t); return toolToBag(); } clearTimeout(useTool.t); useTool.t = setTimeout(useTool, lastPtr === 'touch' ? 330 : 0); };
+    $('toolSlot').oncontextmenu = (e) => { e.preventDefault(); toolToBag(); };
     $('bag').oncontextmenu = (e) => { const s = e.target.closest('[data-i]'); if (s) { e.preventDefault(); if (lastPtr !== 'touch') toggleHold(+s.dataset.i); } };
     $('bag').onclick = (e) => { if (B || S.state !== 'play') return; const s = e.target.closest('[data-i]'); if (!s || guy.mv) return; const i = +s.dataset.i; if (dblTap('bag' + i)) { bagSel = null; toggleHold(i); hudDirty = true; return; } aim = null; bagSel = bagSel === i ? null : i; hudDirty = true; };
     $('craftBtn').onclick = () => { if (B || S.state !== 'play') return; openCraft(); };
@@ -5397,18 +5427,20 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
   function closeMenu() { menuOpen = false; $('gmenu').style.display = 'none'; hudDirty = true; }
   function guideHTML() {
     const li = (a) => '<ul style="margin:4px 0 10px 18px;padding:0;line-height:1.5">' + a.map(x => '<li>' + x + '</li>').join('') + '</ul>', hd = (t) => '<h3 style="margin:10px 0 2px;color:#7dff8f;font-size:15px">' + t + '</h3>';
-    return hd('The goal') + li(['Explore a floating world, one hex at a time. Every tile you reveal is new, and the further you go the tougher it gets.', 'Your score is <b>space gems</b> (found in caves and dropped by guardians and bosses). The Hall of Greats ranks runs by tiles, then level, then gold.', 'You have <b>3 skulls</b>. Each death costs one and sends you back to your last shrine. Losing the last one ends the run. Runs begun before this rule keep their 5 skulls, and show in the Classic Hall.']) +
-      hd('Controls') + li(['<b>Click a glowing outline</b> to reveal a tile. <b>Click a tile</b> to walk there. On a phone, tap once to select, tap again to go.', 'Drag to look around. Pinch, mouse wheel or + / - to zoom. 0 resets.', '<b>Right-click</b> (or long-press) gear on the ground, or an Equip button, to compare it with what you wear. Use the arrows to flip through several items.', 'Keys: <b>C</b> crafting, <b>K</b> skills, <b>1-6</b> spells, <b>Esc</b> cancels or closes.']) +
-      hd('Shrines') + li(['Shrines are checkpoints. Monsters cannot attack you on one. Rest to heal fully, open your stash (it is safe when you die), and swap your carried spells in the Spellbook.', 'They appear more often when you are hurt or your bag is full, and always after a long stretch.']) +
-      hd('Growing stronger') + li(['You gain a skill point every level and 2 from each boss. Higher ranks of a skill cost more points. Master every skill for an <b>Awakening</b>: your bonuses lock in, the tree resets, and levels need 1.5x more XP.', 'The first rune stone you find is a spell book: pick Fireball, Frost or Heal. Every rune after that gives a spell point, which you spend at a shop to learn new spells or make known ones stronger. You carry only 3 spells (up to 6 with Arcane Focus).', 'Gear drops from chests, monsters and shops. Compare before you equip, and reinforce armor with iron.']) +
-      hd('Crafting') + li(['Press C. Rope, torch, bridge, bomb and health potion are always open. Pickaxe, ladder, raft, crystal key, crystal bomb and pack upgrade unlock with the <b>Artisan</b> skill. Magic potion, smoke bomb, frost flask and hearty stew unlock with <b>Alchemy</b>.', 'At a shrine, crafting also uses materials from your stash.']) +
-      hd('Space gems') + li(['Gems come from caves and from slain guardians and bosses.', '<b>Spend:</b> one gem pays for a full rest at a shrine (your first 3 rests are free; with no gem you only recover half).', '<b>Score:</b> every gem you find counts toward your Hall of Greats score. Spending a gem never lowers it.']) +
+    return hd('The goal') + li(['Explore a floating world, one hex at a time. Every tile you reveal is new, and the further you go the tougher and stranger it gets.', 'Your <b>Hall of Greats score</b> adds up your whole run: every tile you reveal (10 each), every space gem you find (40), every boss you beat (100), your level (20 each) and your gold (1 point per 10). Each step you take costs 1 point, so explore wisely.', 'You have <b>3 skulls</b>. Each death costs one and sends you back to your last shrine, and your gear stays where you fell. Losing the last skull ends the run.']) +
+      hd('Controls') + li(['<b>Click a glowing outline</b> to reveal a tile. <b>Click a tile</b> to walk there.', '<b>On a phone:</b> tap to select, tap again to go. <b>Double tap</b> a bag item to hold it. <b>Long press</b> anything for information (turn it on in the Menu). Pinch to zoom.', 'Drag to look around. Mouse wheel or + / - to zoom. 0 resets.', '<b>Right-click</b> gear on the ground, or an Equip button, to compare it with what you wear. Right-click a bag item to hold it, so Store all leaves it in your bag.', 'Keys: <b>C</b> crafting, <b>K</b> skills, <b>1-6</b> spells, <b>Esc</b> cancels or closes.']) +
+      hd('Shrines') + li(['Shrines are checkpoints. Monsters cannot attack you on one. Rest to heal, open your stash (it is safe when you die), choose your spells and set your tile influence.', 'They appear more often when you are hurt or your bag is full, and always after a long stretch.']) +
+      hd('Growing stronger') + li(['You gain a skill point every level and 2 from each boss. Master every skill for an <b>Awakening</b>.', 'Your first rune stone is a spell book. Every rune after that gives a spell point to spend at a spell shop. You carry 3 spells (up to 6 with Arcane Focus).', 'Gear drops from chests, monsters, shops and quests. Reinforce armor with iron ore, temper weapons with obsidian, reforge at a blacksmith and enchant with essence.']) +
+      hd('Crafting and tools') + li(['Press C. Some recipes unlock with the <b>Artisan</b>, <b>Alchemy</b> or <b>Fletching</b> skills, some as you explore further.', 'At a shrine, crafting also uses materials from your stash.', 'The <b>tool slot</b> left of your spells holds one tool (shovel or pickaxe) so it does not take bag space. Tap it to use the tool, double tap to put it back in your bag.', 'A <b>shovel</b> digs up any grass hex once: usually food or coins, sometimes treasure, very rarely something legendary. It breaks after 20 digs.']) +
+      hd('Space gems and enlightenment') + li(['Gems come from gem veins in caves, cave guardians, bosses and the odd lucky dig.', 'Finding gems raises your <b>enlightenment</b>, which unlocks new powers. A fortune teller in any town will reveal what comes next, for a gem.', '<b>Spend</b> gems on a full rest at a shrine, a fortune, or rare crafting. Spending never lowers your enlightenment or your score.']) +
+      hd('Castles and quests') + li(['Castles hold a throne room where the ruler gives <b>royal quests</b>: slay a named beast, clear a cave, fetch, craft, hunt or survey.', 'One quest at a time. Return to any castle throne to claim gold, royal gear and sometimes skill points or gems. Reread your quest in the Menu.']) +
+      hd('Rare treasures') + li(['<b>Obsidian Set:</b> rare recipes from bosses, quests and old chests (from tile 69). Read one to learn a piece, then forge it at a blacksmith from obsidian and iron. Wearing pieces together gives set bonuses.', '<b>Clasp of Salvation:</b> from tile 187, bosses and quests may give one. If you fall while carrying it, it shatters and you keep all your gear. At higher enlightenment you can craft one for 2 space gems. One at a time.']) +
       hd('Elements') + li(['Many monsters have an element: <b style="color:#ff8a2a">fire</b>, <b style="color:#8ae0ff">ice</b>, <b style="color:#ffe14a">lightning</b> or <b style="color:#d0a868">earth</b>. Hover a monster or look under its health bar to see it.', 'Fire beats ice, ice beats fire, lightning beats earth and earth beats lightning: a weakness takes 50% more damage, and a monster takes half from its own element. Ice monsters cannot be frozen.', 'Fireball is fire, Frost is ice, Lightning is lightning; fire arrows are fire, ice arrows ice, poison arrows earth.', 'Elemental monsters often leave <b>essence</b> behind. Enchanters in towns use it to give your weapon an element.']) +
       hd('Towns') + li(['Every so often you find a town. Step inside like a cave: it is safe, and it stays on your map for good.', 'Every town has a general store, a spell shop (spend spell points there), a blacksmith and an enchanter, plus two of: alchemist, stable, fletcher, jeweler, inn and fence.', 'Shops restock after you travel on a while. The enchanter turns essence from elemental monsters into an element for your weapon.']) +
-      hd('Shops and keys') + li(['A shop appears every so often. Open it to buy and sell in its own window: potions, gear, tomes (+1 skill point), and a spell trainer that takes spell points, and rarely a Draught of Rebirth that resets your skills.', 'A locked vault needs an <b>old key</b>, which powerful monsters drop: elites, cave guardians, bosses, trolls, golems, demons and dragons.']) +
+      hd('Shops, doors and keys') + li(['A travelling merchant sometimes sets up camp between towns, with gear, potions and a spell trainer.', 'An old door opens onto a hidden shop with bargains, and a crystal door leads to a singing chamber with a blessing.', 'An old door needs an <b>old key</b>, which powerful monsters drop: elites, cave guardians and bosses. A crystal door needs a crystal key you craft.']) +
       hd('Bosses and caves') + li(['Every so often a lair appears and a mist blocks the way until you open it (wardens, braziers or an offering) and defeat the boss.', 'Caves are dark: light a torch to go in. They hold gem veins and a guardian. Climb the rope to leave.']) +
       hd('Things you will meet') + '<table style="width:100%;font-size:13px;border-collapse:collapse">' + Object.keys(HINT).map(k => '<tr><td style="padding:2px 6px 2px 0;color:#9fe8ff;white-space:nowrap;vertical-align:top;text-transform:capitalize">' + k + '</td><td style="padding:2px 0;border-bottom:1px solid #22332a">' + HINT[k] + '</td></tr>').join('') + '</table>' +
-      hd('Items') + '<table style="width:100%;font-size:13px;border-collapse:collapse">' + Object.keys(ITEMS).map(k => '<tr><td style="padding:2px 6px 2px 0;white-space:nowrap;vertical-align:top"><b>' + ITEMS[k].name + '</b></td><td style="padding:2px 0;border-bottom:1px solid #22332a">' + ITEMS[k].d + '</td></tr>').join('') + '</table>';
+      hd('Items') + '<table style="width:100%;font-size:13px;border-collapse:collapse">' + Object.keys(ITEMS).filter(k => k !== 'ladder').map(k => '<tr><td style="padding:2px 6px 2px 0;white-space:nowrap;vertical-align:top"><b>' + ITEMS[k].name + '</b></td><td style="padding:2px 0;border-bottom:1px solid #22332a">' + ITEMS[k].d + '</td></tr>').join('') + '</table>';
   }
   function renderMenu() {
     if (TEST || !menuOpen) return;
@@ -5811,6 +5843,19 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
   if (!TEST) $('cheerBox').onclick = (e) => { if (e.target.closest('#cheerOk')) closeCheer(); };
   if (!TEST) $('inflBox').onclick = (e) => { if (e.target.closest('#infClose')) return closeInfl(); const b = e.target.closest('[data-inf]'); if (!b || b.classList.contains('off')) return; S.infl = b.dataset.inf || null; toast(S.infl ? 'The land answers: more ' + INFL[S.infl].n.toLowerCase() + ' ahead' : 'You let the world unfold as it will'); renderInfl(); };
   if (!TEST) $('plateBox').onclick = (e) => { if (e.target.closest('#plClose')) return closePlate(); const b = e.target.closest('[data-pl]'); if (!b || b.classList.contains('off')) return; plateGear(b.dataset.pl); renderPlate(); };
+  // ---------- gear sets: the Obsidian Set, forged from recipes at a blacksmith ----------
+  const OBS_SET = ['helmet', 'chest', 'legs', 'boots', 'shield'], OBS_NAME = { helmet: 'Obsidian Helm', chest: 'Obsidian Breastplate', legs: 'Obsidian Greaves', boots: 'Obsidian Boots', shield: 'Obsidian Aegis' };
+  const OBS_BONUS = [[2, '+3 defense'], [3, '+15 max health'], [5, 'FULL SET: +5 attack, lava cannot burn you, and fire monsters deal 30% less damage']];
+  const setCount = () => Object.values(P.eq).filter(g => g && g.set === 'obsidian').length;
+  const setDef = () => setCount() >= 2 ? 3 : 0, setHp = () => setCount() >= 3 ? 15 : 0, setAtk = () => setCount() >= 5 ? 5 : 0, fullObs = () => setCount() >= 5;
+  function dropSetRecipe(t) { if (OBS_SET.every(sl => (P.recipes || {})[sl])) return; t.loot.push({ kind: 'item', id: 'setrec' }); blog('A smith\'s diagram for the Obsidian Set!'); }
+  function forgeCost(sl) { return { obs: sl === 'chest' ? 2 : 1, iron: 2, gold: 80 + Math.floor(S.revealed / 2) }; }
+  function forgeSet(sl) {
+    const c = forgeCost(sl); if (countOf('obsidian', true) < c.obs || countOf('iron', true) < c.iron || P.gold < c.gold) return toast('You need ' + c.obs + ' obsidian, ' + c.iron + ' iron ore and ' + c.gold + ' gold');
+    takeItems('obsidian', c.obs); takeItems('iron', c.iron); P.gold -= c.gold;
+    const g = makeGear(S.revealed + 30, 2, sl); g.name = OBS_NAME[sl]; g.set = 'obsidian'; g.col = '#a080e0'; g.def = (g.def || 0) + 3; g.unique = 1; curTile().loot.push(g);
+    stats.forged = (stats.forged || 0) + 1; hudDirty = true; cheer('forge', 'The ' + OBS_NAME[sl] + ' is forged!', ['Black glass and iron, hammered into shape', 'Wear pieces of the Obsidian Set together for bonuses: ' + OBS_BONUS.map(b => b[0] + ' pieces ' + b[1]).join('; '), 'It waits at your feet'], '&#128737;');
+  }
   function renderSmith() {
     if (TEST || !smithOpen) return;
     let h = '<h2 style="color:#ff9a3a;letter-spacing:3px">BLACKSMITH</h2><div class="note" style="margin:0 0 8px">Gold <b style="color:#ffd23a">' + P.gold + '</b> · Each piece can be reforged up to +' + upCap() + ', a little stronger each time.</div>';
@@ -5818,6 +5863,12 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
     items.forEach((it) => { const g = it.g, up = g.up || 0, [st, amt] = smithStat(g), c = smithCost(g), off = up >= upCap() ? 'Fully reforged' : P.gold < c && 'Need ' + c + ' gold';
       h += '<div class="rec"><img src="' + gearIconURL(g) + '" style="width:40px;height:40px"><span class="grow"><b style="color:' + g.col + '">' + g.name + '</b> <span style="opacity:.7">· ' + it.where + '</span><br>' + gearDesc(g) + '</span><button class="act buy' + (off ? ' off' : '') + '" data-su="' + it.ref + '">' + (up >= upCap() ? 'Maxed' : '+' + amt + ' ' + st.toUpperCase()) + '<small>' + (off || c + ' gold') + '</small></button></div>'; });
     if (!items.length) h += '<div class="note">You have no gear to reforge.</div>';
+    const kn = OBS_SET.filter(sl => (P.recipes || {})[sl]);
+    h += '<div class="sec" style="margin-top:10px"><span>FORGE: OBSIDIAN SET</span><span>' + kn.length + ' / 5 recipes known</span></div>';
+    if (!kn.length) h += '<div class="note">Find Obsidian Set recipes (rare, from bosses, royal quests and old chests) to forge set armor here.</div>';
+    else { h += '<div class="note" style="margin-bottom:4px">Set bonus (' + setCount() + ' worn): ' + OBS_BONUS.map(b => '<span style="color:' + (setCount() >= b[0] ? '#7dff8f' : '#8fa898') + '">' + b[0] + ' pieces ' + b[1] + '</span>').join(' &middot; ') + '</div>';
+      for (const sl of kn) { const c = forgeCost(sl), off = countOf('obsidian', true) < c.obs ? 'Need ' + c.obs + ' obsidian' : countOf('iron', true) < c.iron ? 'Need ' + c.iron + ' iron ore' : P.gold < c.gold && 'Need ' + c.gold + ' gold';
+        h += '<div class="rec" style="align-items:center"><span style="font-size:24px;width:40px;text-align:center;color:#a080e0">&#9935;</span><span class="grow"><b style="color:#c8a8ff">' + OBS_NAME[sl] + '</b><br><span style="font-size:13px">' + c.obs + ' obsidian + ' + c.iron + ' iron ore + ' + c.gold + ' gold</span></span><button class="act buy' + (off ? ' off' : '') + '" data-fg="' + sl + '">Forge<small>' + (off || 'ready') + '</small></button></div>'; } }
     h += '<div style="text-align:center;margin-top:8px"><button class="act" id="smClose">Leave</button></div>';
     $('smithBox').innerHTML = h;
   }
@@ -5826,7 +5877,7 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
     if (up >= upCap() || P.gold < c) return false;
     P.gold -= c; g[st] = (g[st] || 0) + amt; g.up = up + 1; g.name = g.name.replace(/ \+\d+$/, '') + ' +' + g.up; clampVitals(); hudDirty = true; return true;
   }
-  if (!TEST) $('smithBox').onclick = (e) => { if (e.target.closest('#smClose')) return closeSmith(); const b = e.target.closest('[data-su]'); if (b && !b.classList.contains('off')) { if (smithUp(b.dataset.su)) { toast('Reforged! The gear feels sturdier'); renderSmith(); } } };
+  if (!TEST) $('smithBox').onclick = (e) => { if (e.target.closest('#smClose')) return closeSmith(); const fg = e.target.closest('[data-fg]'); if (fg) { if (!fg.classList.contains('off')) { forgeSet(fg.dataset.fg); closeSmith(); } return; } const b = e.target.closest('[data-su]'); if (b && !b.classList.contains('off')) { if (smithUp(b.dataset.su)) { toast('Reforged! The gear feels sturdier'); renderSmith(); } } };
   // ---------- shrine warping: the map zooms out, reachable shrines glow, click one to go (Esc, right-click or Cancel to stay) ----------
   let warpMode = null, warpScale = null;
   const shrineList = () => { if (S.cave) return []; const out = []; for (const t of tiles.values()) if (t.type === 'shrine' && !(t.q === guy.q && t.r === guy.r)) out.push({ t, d: hd(t.q - guy.q, t.r - guy.r) }); return out.sort((a, b) => a.d - b.d); };
