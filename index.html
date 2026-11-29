@@ -204,6 +204,8 @@
     body.pvf.pv-map #mapbox { width:auto; flex:1; display:flex; padding:8px; } body.pvf.pv-map #mini { width:100%; height:100%; }
     #gear.min .body { display:block; }
   }
+  .cheerOp { font-size:15px; font-style:italic; color:#ffe9a0; margin-bottom:2px; } .cheerIco { font-size:46px; line-height:1.1; margin-top:6px; }
+  .cheerL { text-align:left; margin:6px auto 0; padding-left:20px; max-width:420px; line-height:1.55; font-size:15px; }
   #awaken { background:radial-gradient(#2a1a00ee,#000d 70%); z-index:30; overflow:hidden; cursor:pointer; }
   #awaken .rays { position:absolute; left:50%; top:50%; width:170vmax; height:170vmax; margin:-85vmax 0 0 -85vmax; background:repeating-conic-gradient(#ffd23a33 0 6deg,transparent 6deg 18deg); animation:awSpin 18s linear infinite, awFade 1.6s ease-out both; border-radius:50%; -webkit-mask:radial-gradient(circle,#000 0,transparent 60%); mask:radial-gradient(circle,#000 0,transparent 60%); }
   #awaken .ring { position:absolute; left:50%; top:50%; width:80px; height:80px; margin:-40px 0 0 -40px; border:4px solid #ffe27a; border-radius:50%; opacity:0; animation:awRing 2.4s ease-out infinite; box-shadow:0 0 30px #ffd23a, inset 0 0 30px #ffd23a; }
@@ -256,6 +258,7 @@
 <div id="warpBar" class="ui"><span>Choose a shrine to warp to <b>(costs 1 crystal)</b></span><button class="act" id="warpCancel">Cancel</button></div>
 <div id="skillAlert" class="modal"><div class="bx" id="skillAlertBox" style="width:min(420px,94vw);text-align:center;border-color:#ffd23a"></div></div>
 <div id="hireAsk" class="modal"><div class="bx" id="hireBox" style="width:min(460px,94vw);text-align:center;border-color:#ffd23a"></div></div>
+<div id="cheer" class="modal" style="z-index:28"><div class="bx" id="cheerBox" style="width:min(520px,94vw);text-align:center;border-color:#ffd23a"></div></div>
 <div id="infl" class="modal"><div class="bx" id="inflBox" style="width:min(600px,95vw);border-color:#7dff8f"></div></div>
 <div id="plate" class="modal"><div class="bx" id="plateBox" style="width:min(680px,95vw);border-color:#c8d0e0"></div></div>
 <div id="smith" class="modal"><div class="bx" id="smithBox" style="width:min(640px,95vw);border-color:#ff9a3a"></div></div>
@@ -618,7 +621,7 @@
   const sealing = (t) => !!t && !!SEAL[t.type];
   let lockLvl = LOCKR, lockDirty = true;
   const nearBlock = (q, r, R) => { for (let dq = -R; dq <= R; dq++) for (let dr = Math.max(-R, -dq - R); dr <= Math.min(R, -dq + R); dr++) { if (!dq && !dr) continue; const t = tiles.get(key(q + dq, r + dr)); if (sealing(t)) return t; } return null; };
-  const candAt = (q, r, R) => !(S && S.cave && S.cave.town) && !tiles.has(key(q, r)) && (!R || !nearBlock(q, r, R)) && DIRS.some(([a, b]) => { const t = tiles.get(key(q + a, r + b)); return !!t && !blocked(t); });
+  const candAt = (q, r, R) => (!(S && S.cave && S.cave.town) || !!(S.cave.plan && S.cave.plan[key(q, r)])) && !tiles.has(key(q, r)) && (!R || !nearBlock(q, r, R)) && DIRS.some(([a, b]) => { const t = tiles.get(key(q + a, r + b)); return !!t && !blocked(t); });
   function lockCheck() {   // only hexes you can actually walk to count: flood out from where you stand
     lockDirty = false; const st = tiles.get(key(guy.q, guy.r)); if (!st) { lockLvl = LOCKR; return; }
     const seen = new Set([key(st.q, st.r)]), reach = [st];
@@ -764,7 +767,7 @@
   }
   // the Hall shows each player's best run; a setting lets you see every one of your own runs among them
   // skull rules: new runs (rules 2) start with 3 skulls and earn one more at 100 and 200 tiles; runs begun before that (rules 1) keep all 5
-  const skullCap = () => (S && S.rules === 2) ? 3 + Math.min(2, Math.floor((S.revealed || 0) / 100)) : 5;
+  const skullCap = () => (S && S.rules === 2) ? 3 : 5;
   let hallClassic = false;
   let hallMine = false; try { hallMine = localStorage.getItem('hexhallmine') === '1'; } catch (e) {}
   function setHallMine(v) { hallMine = v; try { localStorage.setItem('hexhallmine', v ? '1' : '0'); } catch (e) {} }
@@ -786,7 +789,7 @@
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 95;
+  const BUILD = 96;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -871,7 +874,7 @@
       roam: d >= 45 && rnd() < Math.min(.5, .2 + d / 600) };
     m.hp = m.maxHp; m.xp = Math.round((6 + 5 * L) * (base.hp + base.atk) / 2 * (elite ? 2.5 : 1)); m.gold = ri(1, 4) + L * (elite ? 4 : 1);
     m.el = BASEEL[base.n] || '';
-    if (base !== MIMIC && d >= 20 && rnd() < Math.min(.4, .08 + d / 500)) {   // an elemental kind of this monster, tinted and named for it
+    if (base !== MIMIC && d >= 40 && rnd() < Math.min(.4, .04 + d / 500)) {   // an elemental kind of this monster, tinted and named for it
       const el = pick(EL_ORDER.filter(k => k !== m.el)), E = ELS[el];
       m.el = el; m.base = Object.assign({}, base, { c: [mixHex(base.c[0], E.c[0], .62), mixHex(base.c[1], E.c[1], .5)], el });
       m.name = (elite ? 'Elite ' : '') + E.pre + ' ' + base.n;
@@ -913,13 +916,14 @@
     if (d >= 10) w.push(['mystery', 4], ['chasm', 2]);
     if (d >= 10 && d - S.lastCave >= 30) w.push(['cave', .9]);
     if (d >= 12) w.push(['wall', 2.2], ['ore', 2.5]);
-    if (d >= 14) w.push(['cliff', 1.4]);
-    if (d >= 15) w.push(['trap', 2 + Math.min(4, d / 50)]);
-    if (d >= 16) w.push(['boulder', 1.5]);
-    if (d >= 18) w.push(['ice', 1.6], ['lake', 1.4]);
-    if (d >= 20) w.push(['vault', 1], ['merchant', .3]);
+    if (d >= 25) w.push(['cliff', 1.4]);
+    if (d >= 25) w.push(['trap', 1 + Math.min(5, (d - 25) / 40)]);
+    if (d >= 28) w.push(['boulder', 1.5]);
+    if (d >= 32) w.push(['ice', 1.6], ['lake', 1.4]);
+    if (d >= 20) w.push(['merchant', .3]);
+    if (d >= 50) w.push(['vault', 1]);
     if (d >= 25) w.push(['crystal', 1.3]);
-    if (d >= 40) w.push(['cdoor', .8]);
+    if (d >= 50) w.push(['cdoor', .8]);
     const f = S.infl && unlocked('tiles') && INFL[S.infl];
     if (f) for (const x of w) { if (f.t.includes(x[0])) x[1] *= 2.2; if (f.calm && (x[0] === 'monster' || x[0] === 'trap')) x[1] *= .55; }
     return wpick(w);
@@ -1028,6 +1032,7 @@
       const d = S.revealed + (realm ? 25 : 12);
       c = { entrance: { q: t.q, r: t.r }, saved: { tiles, mons }, d, n: 0, max: realm ? ri(26, 38) : ri(22, 34), guardAt: 0, guard: null, petHomes: [], braced: 0, realm: !!realm };
       c.guardAt = ri(10, c.max - 6); S.cave = c; stats.caves++;
+      if (!realm && !S.firstCaveDone) { S.firstCaveDone = true; c.easy = true; c.gemAt = ri(4, Math.max(5, c.guardAt - 2)); }
       tiles = new Map(); mons = new Map(); particles = [];
       tiles.set(key(0, 0), { q: 0, r: 0, type: 'caveexit', born: gt, phase: 0, loot: [], cave: true, realm: !!realm });
       if (realm) { S.sb = 0; toast('You step into a pale glowing realm. Explore, face its guardian, and return through the gate. Bricks can hold the gate open.'); }
@@ -1061,12 +1066,13 @@
     alchemist: { n: 'Alchemist', roof: ['#0a2410', '#16481e', '#2a7a34', '#4ab04a', '#9ae07a'], acc: ['#0a3a1a', '#1a7a3a', '#3ad870', '#a0ffb0', '#ffffff'], tip: 'Alchemist: potions and bombs' },
     stable:    { n: 'Stable', roof: ['#24160a', '#4a2e14', '#7a4e22', '#a87634', '#d8a85a'], acc: ['#4a3a10', '#8a6a1a', '#d8b03a', '#f8e07a', '#fff6c8'], wood: 1, tip: 'Stable: animal companions, feed and care' },
     fletcher:  { n: 'Fletcher', roof: ['#0e200e', '#1e3c1a', '#33602a', '#4e8a3a', '#7ab85a'], acc: ['#3a0a0a', '#8a1a1a', '#e03a3a', '#ff9a8a', '#ffffff'], wood: 1, tip: 'Fletcher: bows and arrows' },
+    fortune:   { n: 'Fortune Teller', roof: ['#1a0a2a', '#3a1658', '#5a2a8a', '#8a4ac0', '#c89af0'], acc: ['#2a0a3a', '#6a1a8a', '#b04ae0', '#e8a0ff', '#ffffff'], tower: 1, tip: 'Fortune Teller: learn what your next enlightenment brings' },
     jeweler:   { n: 'Jeweler', roof: ['#06262a', '#0e4a52', '#1a7a86', '#3ab8c4', '#9af0f8'], acc: ['#0a2a4a', '#1a5a8a', '#3aa8e0', '#9ae8ff', '#ffffff'], tip: 'Jeweler: rings and crystal beacons' },
     inn:       { n: 'Inn', roof: ['#2a1206', '#5a2a0e', '#9a4a16', '#d0782a', '#f8b060'], acc: ['#3a1a04', '#8a4a0a', '#ff9a2a', '#ffd88a', '#ffffff'], big: 1, tip: 'Inn: rest to full health and magic' },
     fence:     { n: 'Fence', roof: ['#100e14', '#201c28', '#34303e', '#4c4858', '#706a80'], acc: ['#1a0a24', '#3a1450', '#6a2a8a', '#a060c0', '#e0b0ff'], tip: 'Fence: pays more for your loot, sells odd things' },
   };
   const TOWN_EXTRA = ['alchemist', 'stable', 'fletcher', 'jeweler', 'inn', 'fence'];
-  const SHOPK = { merchant: 1, store: 1, spellshop: 1, alchemist: 1, stable: 1, fletcher: 1, jeweler: 1, inn: 1, fence: 1, enchanter: 1 };
+  const SHOPK = { fortune: 1, merchant: 1, store: 1, spellshop: 1, alchemist: 1, stable: 1, fletcher: 1, jeweler: 1, inn: 1, fence: 1, enchanter: 1 };
   const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const townName = () => pick(['Ashford', 'Brightwater', 'Copperhill', 'Duskmere', 'Emberfall', 'Fernwick', 'Glimmerdale', 'Hollowbrook', 'Ironvale', 'Juniper Cross', 'Kettlebridge', 'Larkspur', 'Mossgate', 'Northwind', 'Oakhaven', 'Pebblebrook', 'Quillstone', 'Ravenmoor', 'Starfall', 'Thornbury', 'Umberlee', 'Violet Rest', 'Willowmere', 'Yarrowdell']);
   function townStock(type, d) {
@@ -1088,6 +1094,16 @@
     }
   }
   function restockTown(c) { for (const t of tiles.values()) if (TOWNB[t.type] && t.type !== 'smith') t.stock = townStock(t.type, c.d + Math.max(0, S.revealed - c.d) * .6); c.stockAt = S.revealed; }
+  function townReveal(q, r) {
+    const c = S.cave, k = key(q, r), type = c.plan && c.plan[k]; if (!type || tiles.has(k)) return null;
+    const t = { q, r, type, born: gt, phase: 0, loot: [], town: true };
+    if (type === 'road' && rnd() < .4) t.lamp = 1;
+    if (TOWNB[type] && type !== 'smith') t.stock = townStock(type, c.d + Math.max(0, S.revealed - c.d) * .6);
+    tiles.set(k, t); lockDirty = true;
+    const w = toWorld(q, r); burst(w.x, w.y, 10, ['#ffe9a0', '#ffffff', '#c4b294'], 40, -20);
+    if (TOWNB[type]) toast('The ' + TOWNB[type].n + (type === 'fortune' ? ' waits in a quiet corner of town...' : '. Step onto it to go inside'));
+    hudDirty = true; saveSoon(); return t;
+  }
   function enterTown(t) {
     S.caves = S.caves || {}; const k = key(t.q, t.r), old = S.caves[k]; let c;
     if (old) {
@@ -1096,11 +1112,16 @@
     } else {
       c = { town: true, name: t.tn || townName(), entrance: { q: t.q, r: t.r }, saved: { tiles, mons }, d: S.revealed, n: 0, max: 0, guardAt: 0, guard: null, petHomes: [], braced: 0, realm: false };
       S.cave = c; stats.towns = (stats.towns || 0) + 1; tiles = new Map(); mons = new Map(); particles = [];
-      const bs = shuffle(['store', 'spellshop', 'smith', 'enchanter', ...shuffle(TOWN_EXTRA).slice(0, 2)]), mk = (q, r, type) => tiles.set(key(q, r), { q, r, type, born: gt, phase: hd(q, r) * .45, loot: [], town: true });
-      mk(0, 0, 'towngate'); DIRS.forEach(([a, b], i) => mk(a, b, bs[i]));
-      for (let q = -2; q <= 2; q++) for (let r = -2; r <= 2; r++) if (hd(q, r) === 2) { mk(q, r, 'road'); if (rnd() < .4) tiles.get(key(q, r)).lamp = 1; }
-      restockTown(c);
-      toast('You enter the town of ' + c.name + '. Walk onto a building to visit it. Nothing hunts you here.');
+      // the town is planned up front but revealed one hex at a time as you walk its streets; buildings sit a street apart
+      const bs = shuffle(['store', 'spellshop', 'smith', 'enchanter', ...shuffle(TOWN_EXTRA).slice(0, 2)]), plan = {};
+      for (let q = -2; q <= 2; q++) for (let r = -2; r <= 2; r++) if (hd(q, r) >= 1 && hd(q, r) <= 2) plan[key(q, r)] = 'road';
+      DIRS.forEach(([a, b], i) => { plan[key(2 * a, 2 * b)] = bs[i]; });
+      const ring3 = []; for (let q = -3; q <= 3; q++) for (let r = -3; r <= 3; r++) if (hd(q, r) === 3) ring3.push([q, r]);
+      const ft = pick(ring3); plan[key(ft[0], ft[1])] = 'fortune';
+      c.plan = plan;
+      tiles.set(key(0, 0), { q: 0, r: 0, type: 'towngate', born: gt, phase: 0, loot: [], town: true });
+      c.stockAt = S.revealed;
+      toast('You enter the town of ' + c.name + '. Walk its streets to discover its buildings. Nothing hunts you here.');
     }
     guy.q = 0; guy.r = 0; guy.x = 0; guy.y = 0; guy.mv = null; guy.target = null; guy.pending = null; guy.prev = null;
     if (pet) { pet.q = 0; pet.r = 0; pet.x = -10; pet.y = 0; }
@@ -1124,12 +1145,13 @@
     const rl = !!c.realm, t = { q, r, type: rl ? 'rfloor' : 'cfloor', born: gt, phase: (Math.abs(q) + Math.abs(r) + Math.abs(q + r)) * 0.45, loot: [], cave: true, realm: rl };
     let type;
     if (c.n + 1 === c.guardAt) type = 'den';
+    else if (c.easy && c.n + 1 === c.gemAt) type = 'gemvein';
     else if (rl) type = wpick([['rfloor', 26], ['monster', 22], ['crystal', 10], ['chest', 5], ['gemvein', 2.4 * (1 + sk('gems'))], ['mystery', 2]]);
     else type = wpick([['cfloor', 22], ['stalag', 9], ['monster', 22], ['shrooms', 7], ['crystal', 5], ['ore', 5], ['flint', 3], ['pool', 4], ['bones', 6], ['chest', 4], ['trap', 6], ['boulder', 2], ['gemvein', 1.3 * (1 + sk('gems'))], ['mystery', 2]]);
     switch (type) {
       case 'den': {
         t.type = 'den'; const def = pick(CAVEG), m = makeBoss(def, d, rl ? 1 : 0); m.guardian = true; m.xp = Math.round(m.xp * (rl ? 1.1 : .6)); m.gold = Math.round(m.gold * (rl ? 1.4 : .7));
-        m.maxHp = Math.round(m.maxHp * .8); m.hp = m.maxHp; m.name = def.n; placeMon(m, q, r); c.guard = m; } break;
+        m.maxHp = Math.round(m.maxHp * (c.easy ? .55 : .8)); if (c.easy) m.atk *= .75; m.hp = m.maxHp; m.name = def.n; placeMon(m, q, r); c.guard = m; } break;
       case 'monster': {
         const av = MON.filter(m => (rl || CAVEMON.includes(m.n)) && m.d <= d), base = pick(av.length ? av : MON.slice(0, 3));
         const m = makeMonster(d, { base, lv: rnd() < (rl ? .5 : .3) ? 1 : 0 }); m.roam = rnd() < .25; placeMon(m, q, r); } break;
@@ -1195,13 +1217,13 @@
   }
   function reveal(q, r, quiet) {
     if (!isCand(q, r)) return null; lockDirty = true;
+    if (S.cave && S.cave.town) return townReveal(q, r);
     if (S.cave) return caveReveal(q, r, quiet);
     if (mistCap()) { if (!quiet) toast('A dark mist blocks the way. Defeat ' + S.boss.m.name + ' to push further'); return null; }
     const t = genTile(q, r);
     tiles.set(key(q, r), t); S.revealed++;
-    if (S.revealed % 100 === 0 && S.revealed / 100 > (S.miles || 0)) { S.miles = S.revealed / 100; if (S.miles <= 5) showBanner('MILESTONE: ' + S.revealed + ' TILES', 'Gear can now be reforged, sharpened and plated up to +' + upCap()); }
-    if (S.revealed === SEE_AT) { showBanner('UNLOCKED: SEEING STONES', 'Craft them from a crystal and a stone, then throw one up to ' + SEE_R + ' hexes to reveal the hexes around it'); toast('Seeing stones unlocked! Craft one (a crystal and a stone) and throw it to reveal hexes'); }
-    if (S.rules === 2 && (S.revealed === 100 || S.revealed === 200)) { const n = skullCap(); later(() => toast('You earned an extra skull! You can now fall ' + n + ' times before the run ends'), 600); hudDirty = true; }
+    if (S.revealed % 100 === 0 && S.revealed / 100 > (S.miles || 0)) { S.miles = S.revealed / 100; if (S.miles <= 5) cheer('mile', S.revealed + ' tiles explored!', ['A milestone few adventurers ever reach', 'Gear can now be reforged, sharpened and plated up to +' + upCap()], '&#127942;'); }
+    if (S.revealed === SEE_AT) { cheer('see', 'You can now make seeing stones!', ['Craft one from a crystal and a stone', 'Throw it up to ' + SEE_R + ' hexes away and the land around it is revealed'], '&#128065;'); toast('Seeing stones unlocked! Craft one (a crystal and a stone) and throw it to reveal hexes'); }
     if (S.revealed % 2 === 0) P.mp = Math.min(maxMP(), P.mp + 1 + sk('flow'));
     stats.far = Math.max(stats.far, hd(q, r));
     const w = toWorld(q, r); burst(w.x, w.y, 10, ['#ffffff', '#9af7a8', '#4cd964'], 40, -20);
@@ -1216,6 +1238,7 @@
       boulder: 'A huge boulder blocks the way. A pickaxe could break it', cliff: 'A tall cliff. From the top you could see far...',
       lake: 'A deep lake. Something glints beneath the surface', cave: 'A CAVE! Light a torch (wood + flint) and you can go inside...', cdoor: 'A crystal door hums with power. It needs a crystal key',
       crystal: 'Crystal shards! Three make a crystal key', brazier: 'A cold brazier. Light it to weaken the boss seal', sigil: 'A sigil stone, guarded by a warden' };
+    fieldNote(t.type);
     if (t.type === 'lair') toast('A BOSS LAIR rises! ' + S.boss.m.name + ' is sealed inside. ' + gateText() + '. The mist will close in at tile ' + S.boss.cap);
     else if (t.type === 'bear' && !m) toast('A big hungry ' + animalOf(t) + ' sits here. Fighting it would be foolish. Maybe it would like a fish?');
     else if (MSG[t.type] && !m) toast(MSG[t.type]);
@@ -1246,15 +1269,60 @@
   // =====================================================
   //  TILE INTERACTION
   // =====================================================
+  // ---------- good news: a card that stays until you close it (queued, never over a battle) ----------
+  const CHEER_OPEN = ['The most amazing thing has just happened!', 'Stars above, fortune smiles on you!', 'Hold onto your helmet!', 'Well, would you look at that!', 'The cosmos hums your name!', 'Huzzah! Something wonderful!', 'By the floating isles, what luck!', 'Somewhere, a bard just started writing about you!', 'The hexes themselves applaud!', 'Pinch yourself, adventurer, this is real!'];
+  const cheerQ = []; let cheerOpen = false, cheerLast = '';
+  function cheer(kind, title, lines, icon, note) {
+    if (TEST) return; let op = pick(CHEER_OPEN); if (op === cheerLast) op = pick(CHEER_OPEN); cheerLast = op;
+    cheerQ.push({ kind, op: note ? '' : op, title, lines: lines || [], icon: icon || '&#10024;', note: !!note });
+  }
+  function fieldTip(title, lines, icon) { cheer('note', title, lines, icon, true); }
+  function cheerTick() {
+    if (cheerOpen || !cheerQ.length || B || S.state !== 'play' || shopOpen || smithOpen || stashOpen || craftOpen || bookOpen || menuOpen || hallOpen || skillsOpen || inspectOpen) return;
+    const c = cheerQ.shift(); cheerOpen = true;
+    $('cheerBox').style.borderColor = c.note ? '#7ad0ff' : '#ffd23a';
+    $('cheerBox').innerHTML = (c.op ? '<div class="cheerOp">' + c.op + '</div>' : '<div class="cheerOp" style="color:#7ad0ff">' + (c.kind === 'boss1' ? 'A word of warning' : 'Field notes') + '</div>') +
+      '<div class="cheerIco">' + c.icon + '</div><h2 style="color:' + (c.note ? '#9ae0ff' : '#ffd23a') + ';margin:4px 0 8px">' + c.title + '</h2>' +
+      (c.lines.length ? '<ul class="cheerL">' + c.lines.map(l => '<li>' + l + '</li>').join('') + '</ul>' : '') +
+      '<button class="act hot" id="cheerOk" style="margin-top:12px;font-size:16px">' + (c.note ? 'Got it' : pick(['Wonderful!', 'Onward!', 'Marvellous!', 'Let\'s go!'])) + '</button>';
+    $('cheer').style.display = 'flex'; burst(guy.x, guy.y - 16, c.note ? 8 : 26, c.note ? ['#7ad0ff', '#ffffff'] : ['#ffd23a', '#ffffff', '#ff8af0'], 50, -40, 20);
+  }
+  function closeCheer() { cheerOpen = false; $('cheer').style.display = 'none'; hudDirty = true; }
+  // the first time you ever meet something, a short card explains it (remembered across runs)
+  let NOTES = {}; try { NOTES = JSON.parse(localStorage.getItem('hx_notes') || '{}') || {}; } catch (_) {}
+  const recTxt = (id) => { const r = RECIPES.find(x => x.id === id); return r ? Object.keys(r.needs).map(k => r.needs[k] + ' ' + ITEMS[k].name.toLowerCase()).join(' + ') : ''; };
+  const FIELD = {
+    chasm: () => ['Chasm', ['It splits the hex: you cannot cross it yet', 'Craft a <b>Bridge</b> (' + recTxt('bridge') + ') with the CRAFT button', 'Then stand next to the chasm and use the bridge from your bag', 'Whatever was on the far side is yours'], '&#127753;'],
+    wall: () => ['Rock wall', ['Something is sealed inside', 'Craft a <b>Bomb</b> (' + recTxt('bomb') + ')', 'Stand next to the wall and use the bomb: gold, items and bricks spill out'], '&#129521;'],
+    cave: () => ['A dark cave', ['Craft a <b>Torch</b> (' + recTxt('torch') + ') and use it next to the cave to light it', 'Step onto the lit cave to go inside: a whole underground world', 'Find the cave guardian for <b>space gems</b>, then climb the rope back out'], '&#128294;'],
+    boulder: () => ['Boulder', ['Too big to push', 'Craft a <b>Pickaxe</b> (' + recTxt('pickaxe') + ') or strike it with the Lightning spell', 'Ore and gold are often inside'], '&#129704;'],
+    cliff: () => ['Cliff', ['Craft a <b>Ladder</b> (' + recTxt('ladder') + ') and use it next to the cliff', 'From the top you can see far across the land'], '&#9968;'],
+    lake: () => ['Deep lake', ['Craft a <b>Raft</b> (' + recTxt('raft') + ') to float across, or freeze it with the Frost spell', 'Something glints beneath the surface'], '&#127754;'],
+    ice: () => ['Ice block', ['Something is frozen inside', 'Melt it with the <b>Fireball</b> spell, or build a campfire next to it (use wood from your bag)'], '&#129482;'],
+    burning: () => ['Fire! Someone is trapped', ['Bring water: fill up at a river and use it next to the flames', 'Or put it out with the Frost spell', 'Rescued travellers reward you with gear and gold'], '&#128293;'],
+    bear: () => ['A hungry animal', ['Do not fight it: it is a friend waiting to happen', 'Feed it a fish or meat from your bag while standing next to it', 'A happy animal may follow you and fight by your side'], '&#128059;'],
+    mystery: () => ['A mystery hex', ['Step on it to find out what it holds', 'It might be a hidden spring, a blessing, treasure, gold, a rune... or something with teeth'], '&#10067;'],
+    rune: () => ['Rune stone', ['Your first rune stone gives you a <b>spell book</b>', 'Every one after that gives a spell point to spend at a spell shop'], '&#128302;'],
+    vault: () => ['Locked vault', ['Rich treasure waits inside', 'It needs an <b>old key</b>: elites, cave guardians and bosses sometimes carry one'], '&#128274;'],
+    cdoor: () => ['Crystal door', ['Legendary treasure lies behind it', 'Craft a <b>Crystal key</b> (' + recTxt('ckey') + ') and use it next to the door'], '&#128142;'],
+    town: () => ['A town!', ['Step onto it to go inside: no monster will follow you there', 'Shops, a blacksmith, an enchanter and a fortune teller', 'Inside, the streets reveal themselves one hex at a time as you walk'], '&#127968;'],
+    merchant: () => ['A travelling merchant', ['Step onto the tent to trade', 'Buy supplies and gear, sell what you do not need, and spend spell points'], '&#9978;'],
+    shrine: () => ['A shrine', ['Walk onto it to save your checkpoint: fall in battle and you return here', 'Store items in your stash, rest, and choose your spells', 'Monsters cannot attack you while you stand on it'], '&#9961;'],
+    lair: () => ['A boss lair', ['A mighty boss is sealed inside, and a mist will soon close in around this part of the world', 'Hover the lair to see how to break the seal: defeat its wardens at the sigil stones, light its braziers, or bring an offering', 'Once the seal breaks, step on the lair to fight. There is no running from a boss', 'Win and the mist lifts, with gems, gear and skill points as your reward'], '&#128128;'],
+  };
+  function fieldNote(type) {
+    if (NOTES[type] || !FIELD[type]) return; NOTES[type] = 1; try { localStorage.setItem('hx_notes', JSON.stringify(NOTES)); } catch (_) {}
+    const [t, l, i] = FIELD[type](); fieldTip(t, l, i);
+  }
   let bannerFree = 0;
   function showBanner(title, sub) {
     if (TEST) return; const el = $('lvlBanner'), go = () => { $('lvlH').textContent = title; $('lvlSub').textContent = sub; el.classList.remove('go'); void el.offsetWidth; el.classList.add('go'); bannerFree = Date.now() + 3300; };
     const wait = bannerFree - Date.now(); if (wait > 0) setTimeout(go, wait); else go();   // banners queue instead of overwriting each other
   }
-  function levelBanner(n) { showBanner('LEVEL UP!', 'Level ' + P.lvl + (n > 1 ? ' (+' + n + ' levels)' : '') + '  ·  ' + P.sp + ' skill point' + (P.sp > 1 ? 's' : '') + ' to spend (press K)'); }
+  function levelBanner(n) { cheer('level', 'You reached level ' + P.lvl + '!', [(n > 1 ? 'That is ' + n + ' levels in one go!' : 'Stronger, tougher, a little bit taller'), 'Health and magic fully restored', 'You have ' + P.sp + ' skill point' + (P.sp > 1 ? 's' : '') + ' to spend: press K to open your skills'], '&#11088;'); }
   function checkUnlocks() {
     S.unl = S.unl || {};
-    for (const u of UNLOCKS) if (S.gems >= u[1] && !S.unl[u[0]]) { S.unl[u[0]] = 1; showBanner('UNLOCKED: ' + u[2], u[3]); toast('Unlocked: ' + u[2].toLowerCase() + '. ' + u[3]); }
+    UNLOCKS.forEach((u, i) => { if (S.gems >= u[1] && !S.unl[u[0]]) { S.unl[u[0]] = 1; cheer('enl', 'Enlightenment level ' + (i + 1) + ': ' + u[2].toLowerCase().replace(/\b\w/g, c => c.toUpperCase()), [u[3], 'You have found ' + u[1] + ' space gems, and the universe noticed', i + 1 < UNLOCKS.length ? 'A fortune teller in any town can tell you what your next level of enlightenment brings' : 'You have reached the highest enlightenment there is. Truly, you see the hexes as they are'], '&#128302;'); } });
   }
   function gainXp(n) {
     P.xp += n; let gained = 0;
@@ -1298,7 +1366,7 @@
     if (!P.book) { askBook(tile); return; }
     if (tile) tile.type = 'grass';
     P.spts = (P.spts || 0) + 1; hudDirty = true;
-    toast('Rune magic! +1 spell point (spend it on spells at a shop)');
+    toast('Rune magic! +1 spell point (spend it on spells at a shop)'); cheer('rune', 'Rune magic!', ['+1 spell point', 'Spend it at a spell shop in any town (or a travelling merchant) to learn a new spell or strengthen one you know'], '&#128302;');
   }
   function askBook(tile) {
     P.bookDue = true;
@@ -1419,10 +1487,10 @@
       openChest(t);
     }
     if (t.type === 'mystery') {
-      const ev = wpick([['fountain', 20], ['bless', 15], ['treasure', 22], ['ambush', 23], ['gold', 12], ['rune', 8]]);
+      let ev = wpick([['fountain', 20], ['bless', 15], ['treasure', 22], ['ambush', 23], ['gold', 12], ['rune', 8]]); if (ev === 'ambush' && d < 25) ev = pick(['gold', 'treasure']);
       t.type = ev === 'fountain' ? 'spring' : 'grass';
       if (ev === 'fountain') { t.dry = 0; toast('A hidden spring!'); askSpring(t); return; }
-      else if (ev === 'bless') { if (rnd() < 0.5) { P.bHp += 4; P.hp += 4; toast('A blessing: +4 max health forever'); } else { P.bAtk += 1; toast('A blessing: +1 attack forever'); } }
+      else if (ev === 'bless') { if (rnd() < 0.5) { P.bHp += 4; P.hp += 4; toast('A blessing: +4 max health forever'); cheer('bless', 'You have been blessed!', ['A warm light settles into your bones', '+4 max health, for the rest of your run'], '&#128519;'); } else { P.bAtk += 1; toast('A blessing: +1 attack forever'); cheer('bless', 'You have been blessed!', ['Your arm feels stronger than ever', '+1 attack, for the rest of your run'], '&#128519;'); } }
       else if (ev === 'treasure') { t.safe = true; openChest(t); }
       else if (ev === 'gold') { const g = ri(8, 16) + Math.floor(d / 4); P.gold += gm(g); stats.gold += g; toast('A pile of ' + g + ' gold!'); }
       else if (ev === 'rune') learnSpell();
@@ -1558,12 +1626,12 @@
     else if (roll && pet) {
       t.type = 'grass'; t.den = true; pet.lvl = (pet.lvl || 1) + 1; pet.max = petMaxHp(kind, pet.lvl); pet.hp = pet.max; pet.hunger = 0;
       burst(p.x, p.y - 14, 30, ['#ffe14a', '#ffffff'], 60, -40, 20);
-      toast(msg + ' The two join together into a ' + petName() + '!');
+      toast(msg + ' The two join together into a ' + petName() + '!'); cheer('pet', 'Your animals have joined together!', ['They are now one mighty ' + petName(), 'More health, harder bites, the same big heart'], '&#128062;');
     } else if (roll) {
       t.type = 'grass'; t.den = true;
       const lv = t.petLvl || 1, mx = petMaxHp(kind, lv); delete t.petLvl;
       pet = { q: t.q, r: t.r, x: p.x, y: p.y, home: { q: t.q, r: t.r }, hp: mx, max: mx, face: -1, kind, lvl: lv, hunger: 0 };
-      toast(msg + (lv > 1 ? ' It remembers you and happily rejoins!' : ' It decides to follow you and fight by your side!'));
+      toast(msg + (lv > 1 ? ' It remembers you and happily rejoins!' : ' It decides to follow you and fight by your side!')); if (lv === 1) cheer('pet', 'You made a friend!', ['A ' + kind + ' has decided to follow you', 'It fights beside you in every battle', 'Keep it fed: a hungry animal will one day wander off'], '&#128062;');
     } else { t.type = 'bearfriend'; toast(msg + ' It seems happy to stay here.'); }
     hudDirty = true;
   }
@@ -2202,9 +2270,9 @@
       blog('The guardian falls! Its hoard of space gems is yours.');
     } else if (m.boss) {
       later(() => addGems(ri(3, 5) + sk('gems'), 'Torn from the boss\'s crown.'), 2600);
-      stats.bosses++; t.type = 'lairdone'; P.bagCap = Math.min(12 + sk('mule'), P.bagCap + 1); P.bHp += 8; P.hp = maxHP(); P.mp = maxMP();
+      stats.bosses++; t.type = 'lairdone'; P.hp = maxHP(); P.mp = maxMP();
       t.loot.push(makeGear(d, 2)); t.loot.push(makeGear(d, 2)); t.loot.push({ kind: 'item', id: 'hpot' });
-      P.sp += 2; blog('The mists part! Your bag grows to ' + P.bagCap + ' slots, +8 max health and +2 skill points.');
+      P.sp += 2; blog('The mists part! +2 skill points, and you are fully healed.'); cheer('boss', m.name + ' is DEFEATED!', ['The mist lifts and the land is yours to explore again', '+2 skill points to spend (press K)', 'Space gems torn from its crown', 'Two pieces of fine gear and a potion lie in the lair', 'A rune of power: +1 spell point'], '&#128081;');
       S.boss.dead = true; S.boss = null; S.nextBoss = S.revealed + 50 + ri(0, 8); later(learnSpell, 2000);
     }
     const w = toWorld(m.q, m.r); burst(w.x, w.y - 6, 26, [m.base.c[0], m.base.c[1], '#ffffff'], 70, -30);
@@ -2394,7 +2462,7 @@
     }
     if (!TEST) { if (P.sp !== skillSp) { if (P.sp > skillSp) skillRemind = gt + 3.5; if (P.sp === 0) skillSnooze = 0; skillSp = P.sp; }
       if (P.sp > 0 && gt >= skillRemind && !springOpen && !B && S.state === 'play' && !guy.mv && !skillsOpen && !shopOpen && !menuOpen && !stashOpen && !craftOpen && !bookOpen && !hallOpen && !inspectOpen && !warpMode && skillAvail()) askSkills(); }
-    hireTick(dt);
+    hireTick(dt); if (!TEST) cheerTick();
     if (pet) { const w = toWorld(pet.q, pet.r), k = Math.min(1, dt * 4); if (Math.abs(w.x - pet.x) > 1) pet.face = w.x > pet.x ? 1 : -1; pet.x += (w.x - pet.x) * k; pet.y += (w.y - pet.y) * k; }
     for (const m of mons.values()) { const w = toWorld(m.q, m.r), k = Math.min(1, dt * 5); m.x += (w.x - m.x) * k; m.y += (w.y - m.y) * k; }
     // ambient particles
@@ -2851,7 +2919,7 @@
       case 'town': ob('townhex', 60, 46, 30, 40, () => {}, cx, cy + 4); glow(cx, cy - 10, 30, '#ffb04a', .25 + .05 * Math.sin(gt * 2)); tlabels.push([t.tn || 'Town', cx, cy + 10, '#ffe9a0', .75]); break;
       case 'towngate': ob('towngate', 40, 42, 20, 38, () => {}, cx, cy + 4); glow(cx - 13, cy - 30, 14, '#ff9a2a', .4); glow(cx + 13, cy - 30, 14, '#ff9a2a', .4); tlabels.push(['Exit', cx, cy + 12, '#ffe9a0', .7]); break;
       case 'road': if (t.lamp) { ob('lamp', 10, 28, 5, 26, () => {}, cx + 12, cy + 2); glow(cx + 12, cy - 24, 16, '#ffb04a', .45 + .05 * Math.sin(gt * 3 + t.q)); } break;
-      case 'store': case 'spellshop': case 'enchanter': case 'alchemist': case 'stable': case 'fletcher': case 'jeweler': case 'inn': case 'fence': {
+      case 'fortune': case 'store': case 'spellshop': case 'enchanter': case 'alchemist': case 'stable': case 'fletcher': case 'jeweler': case 'inn': case 'fence': {
         const b = TOWNB[ty]; ob('bld_' + ty, 56, 60, 28, 54, () => {}, cx, cy + 4); glow(cx - 18, cy - (b.tower ? 34 : 22), 14, b.acc[3], .5 + .1 * Math.sin(gt * 3)); tlabels.push([b.n, cx, cy + 12, '#ffe9a0', .7]); } break;
       case 'smith': if (t.town) tlabels.push(['Blacksmith', cx, cy + 12, '#ffe9a0', .7]); ob('smith', 74, 62, 32, 56, () => {}, cx, cy + 4); glow(cx + 17, cy - 14, 24, '#ff8a2a', .4 + .15 * Math.sin(gt * 9)); break;
       case 'merchant': ob('tent', 46, 36, 23, 33, fTent, cx, cy + 3); if (Math.floor(gt * 2) % 5 === 0) px(cx + 8, cy - 8, 1, 1, '#ffffff'); break;
@@ -3783,7 +3851,7 @@
     cliffup: 'Clifftop lookout', lake: 'Deep lake: needs a raft', lakeraft: 'Your raft on the lake', cdoor: 'Crystal door: needs a crystal key', rubble: 'Rubble', lakeice: 'Frozen lake: safe to walk on', cfloor: 'Cave floor', stalag: 'Stalagmites', shrooms: 'Glowcap mushrooms: food', pool: 'Underground pool: water and blind fish', bones: 'Remains of a lost explorer', bonesdone: 'Searched remains',
     gemvein: 'SPACE GEM vein! A pickaxe makes mining it safe', den: 'Guardian den', dendone: 'The guardian\'s empty den', caveexit: 'Rope back to the surface', cavedone: 'A collapsed cave', cavelit: 'Lit cave entrance: step on it to go inside',
     lair: 'Boss lair', lairdone: 'A conquered lair', sigil: 'Sigil stone', brazier: 'Boss brazier: light it with a torch or wood + flint' };
-  Object.assign(TIPS, { town: 'A town: step inside to shop, reforge and enchant. Safe from monsters', towngate: 'Town gate: leave the town', road: 'Town street' }); for (const k in TOWNB) if (k !== 'smith') TIPS[k] = TOWNB[k].tip;
+  Object.assign(TIPS, { town: 'A town: step inside to shop, reforge, enchant and have your fortune told. Safe from monsters', towngate: 'Town gate: leave the town', road: 'Town street' }); for (const k in TOWNB) if (k !== 'smith') TIPS[k] = TOWNB[k].tip;
   let lastTip = '';
   Object.assign(TIPS, { hireling: 'Traveller for hire: fights beside you for wages', smith: 'Blacksmith: spend gold to reforge your gear' });
   function setTip(s) { if (s !== lastTip) { lastTip = s; $('tipText').textContent = s; $('tipText').style.display = s ? 'inline' : 'none'; } }
@@ -4083,7 +4151,7 @@
     if (TEST) return;
     let sk = ''; const cap = skullCap(); for (let i = 0; i < cap; i++) sk += img(i < S.deaths ? ICONURL.skull : ICONURL.skullD);
     const mh = maxHP(), mm = maxMP(), xn = xpNeed(P.lvl);
-    let st = '<div class="hdr"><div class="skulls" title="Deaths. Using up every skull ends the run. New runs start with 3 and earn a 4th at 100 tiles and a 5th at 200">' + sk + '</div><div class="gems" title="Space gems you can spend: 1 gem pays for a full rest at a shrine. You have found ' + S.gems + ' this run, which sets your leaderboard score (best ever ' + bestGems + '); spending gems never lowers it. Finding gems unlocks: animal bonds at ' + unlockAt('merge') + ', blacksmiths at ' + unlockAt('smith') + ', hired help at ' + unlockAt('hire') + ', tile influence at ' + unlockAt('tiles') + ', shrine warping at ' + unlockAt('warp') + '.">' + img(ICONURL.gem) + '<b>' + gemBal() + '</b></div></div>' +
+    let st = '<div class="hdr"><div class="skulls" title="Deaths. Using up all 3 skulls ends the run">' + sk + '</div><div class="gems" title="Space gems you can spend: 1 gem pays for a full rest at a shrine. You have found ' + S.gems + ' this run, which sets your leaderboard score (best ever ' + bestGems + '); spending gems never lowers it. Every few gems you reach a new level of enlightenment (now level ' + UNLOCKS.filter(u => S.gems >= u[1]).length + '). A fortune teller in any town can tell you what the next one brings.">' + img(ICONURL.gem) + '<b>' + gemBal() + '</b></div></div>' +
       '<div class="bar big hp"><i style="width:' + pct(P.hp, mh) + '"></i><span>HP ' + P.hp + ' / ' + mh + '</span></div>' +
       '<div class="bar big mp"><i style="width:' + pct(P.mp, mm) + '"></i><span>MP ' + P.mp + ' / ' + mm + '</span></div>' +
       '<div class="minline">Lv ' + P.lvl + ' &middot; ' + S.revealed + ' tiles &middot; ' + P.gold + ' gold</div>' +
@@ -5057,7 +5125,7 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
   function closeMenu() { menuOpen = false; $('gmenu').style.display = 'none'; hudDirty = true; }
   function guideHTML() {
     const li = (a) => '<ul style="margin:4px 0 10px 18px;padding:0;line-height:1.5">' + a.map(x => '<li>' + x + '</li>').join('') + '</ul>', hd = (t) => '<h3 style="margin:10px 0 2px;color:#7dff8f;font-size:15px">' + t + '</h3>';
-    return hd('The goal') + li(['Explore a floating world, one hex at a time. Every tile you reveal is new, and the further you go the tougher it gets.', 'Your score is <b>space gems</b> (found in caves and dropped by guardians and bosses). The Hall of Greats ranks runs by tiles, then level, then gold.', 'You start with <b>3 skulls</b>, and earn a 4th at 100 tiles revealed and a 5th at 200. Each death costs one and sends you back to your last shrine. Losing the last one ends the run. Runs begun before this rule keep their 5 skulls, and show in the Classic Hall.']) +
+    return hd('The goal') + li(['Explore a floating world, one hex at a time. Every tile you reveal is new, and the further you go the tougher it gets.', 'Your score is <b>space gems</b> (found in caves and dropped by guardians and bosses). The Hall of Greats ranks runs by tiles, then level, then gold.', 'You have <b>3 skulls</b>. Each death costs one and sends you back to your last shrine. Losing the last one ends the run. Runs begun before this rule keep their 5 skulls, and show in the Classic Hall.']) +
       hd('Controls') + li(['<b>Click a glowing outline</b> to reveal a tile. <b>Click a tile</b> to walk there. On a phone, tap once to select, tap again to go.', 'Drag to look around. Pinch, mouse wheel or + / - to zoom. 0 resets.', '<b>Right-click</b> (or long-press) gear on the ground, or an Equip button, to compare it with what you wear. Use the arrows to flip through several items.', 'Keys: <b>C</b> crafting, <b>K</b> skills, <b>1-6</b> spells, <b>Esc</b> cancels or closes.']) +
       hd('Shrines') + li(['Shrines are checkpoints. Monsters cannot attack you on one. Rest to heal fully, open your stash (it is safe when you die), and swap your carried spells in the Spellbook.', 'They appear more often when you are hurt or your bag is full, and always after a long stretch.']) +
       hd('Growing stronger') + li(['You gain a skill point every level and 2 from each boss. Higher ranks of a skill cost more points. Master every skill for an <b>Awakening</b>: your bonuses lock in, the tree resets, and levels need 1.5x more XP.', 'The first rune stone you find is a spell book: pick Fireball, Frost or Heal. Every rune after that gives a spell point, which you spend at a shop to learn new spells or make known ones stronger. You carry only 3 spells (up to 6 with Arcane Focus).', 'Gear drops from chests, monsters and shops. Compare before you equip, and reinforce armor with iron.']) +
@@ -5170,6 +5238,7 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
     const im = (u) => '<img src="' + u + '" style="width:40px;height:40px;image-rendering:' + (GURL.has(u) ? 'auto' : 'pixelated') + '">', em = (c) => '<span style="font-size:30px;width:40px;text-align:center">' + c + '</span>';
     let buy = '', sell = '';
     if (t.type === 'enchanter') return renderEnchanter(t, row, em);
+    if (t.type === 'fortune') return renderFortune();
     t.stock = t.stock || [];
     t.stock.forEach((s, i) => {
       const lack = P.gold < s.price && 'Need ' + s.price + ' gold';
@@ -5227,6 +5296,20 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
     else { const g = s.it; if (bagUsed() + 2 <= P.bagCap) { P.bag.push(g); toast('Bought ' + g.name + ' (in your bag)'); } else { t.loot.push(g); equipFrom(t, t.loot.length - 1); toast('Bought and equipped ' + g.name); } }
     hudDirty = true; renderShop();
   };
+  function renderFortune() {
+    const lv = UNLOCKS.filter(u => S.gems >= u[1]).length, nxt = UNLOCKS[lv];
+    const title = (u) => u[2].toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+    let h = '<div style="font-size:46px;text-align:center">&#128302;</div><div class="note" style="margin:2px 0 10px;font-style:italic;text-align:center">' + pick(['"Sit, sit. The crystal has been waiting for you..."', '"Ahh, I saw you coming. Three days ago, in fact."', '"Cross my palm with nothing at all, traveller. The stars pay me well enough."', '"The hexes whisper your name. Let us listen together..."']) + '</div>';
+    h += '<div style="font-size:16px;margin-bottom:8px;text-align:center">Space gems found: <b style="color:#e07aff">' + S.gems + '</b> &middot; Enlightenment: <b style="color:#ffd23a">' + (lv ? 'level ' + lv : 'not yet') + '</b></div>';
+    UNLOCKS.forEach((u, i) => {
+      if (i < lv) h += '<div class="rec" style="align-items:center"><span style="font-size:26px;width:40px;text-align:center">&#10004;</span><span class="grow"><b style="color:#7dff8f">Level ' + (i + 1) + ': ' + title(u) + '</b><br><span style="font-size:13px;opacity:.85">' + u[3] + '</span></span></div>';
+      else if (i === lv) h += '<div class="rec" style="align-items:center;border-color:#e07aff"><span style="font-size:26px;width:40px;text-align:center">&#10024;</span><span class="grow"><b style="color:#e8a0ff">Next, level ' + (i + 1) + ': ' + title(u) + '</b><br><span style="font-size:13px">"' + u[3] + '"</span><br><span style="font-size:13px;color:#ffd23a">Find ' + (u[1] - S.gems) + ' more space gem' + (u[1] - S.gems === 1 ? '' : 's') + ' (' + u[1] + ' in all)</span></span></div>';
+      else h += '<div class="rec" style="align-items:center;opacity:.55"><span style="font-size:26px;width:40px;text-align:center">&#127787;</span><span class="grow"><b>Level ' + (i + 1) + '</b><br><span style="font-size:13px">The mists hide this one. Come back when you are more enlightened.</span></span></div>';
+    });
+    if (!nxt) h += '<div class="note">"There is nothing left for me to tell you. You see further than I ever could."</div>';
+    h += '<div class="note" style="margin-top:8px">Space gems come from gem veins in caves, cave guardians and bosses.</div>';
+    $('shopBox').innerHTML = '<h2 style="color:#e8a0ff;letter-spacing:3px">FORTUNE TELLER</h2>' + h + '<div style="text-align:center;margin-top:10px"><button class="act" id="shClose">Thank you</button></div>';
+  }
   function renderEnchanter(t, row, em) {
     const g = P.eq.weapon; let h = '';
     h += '<div class="note" style="margin:0 0 8px">An enchanted weapon deals more damage to monsters weak to its element, more with each level (up to III), and less to monsters of the same element. Essence comes from elemental monsters.</div>';
@@ -5414,6 +5497,7 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
     h += '<div style="text-align:center;margin-top:10px"><button class="act" id="plClose">Done</button></div>';
     $('plateBox').innerHTML = h;
   }
+  if (!TEST) $('cheerBox').onclick = (e) => { if (e.target.closest('#cheerOk')) closeCheer(); };
   if (!TEST) $('inflBox').onclick = (e) => { if (e.target.closest('#infClose')) return closeInfl(); const b = e.target.closest('[data-inf]'); if (!b || b.classList.contains('off')) return; S.infl = b.dataset.inf || null; toast(S.infl ? 'The land answers: more ' + INFL[S.infl].n.toLowerCase() + ' ahead' : 'You let the world unfold as it will'); renderInfl(); };
   if (!TEST) $('plateBox').onclick = (e) => { if (e.target.closest('#plClose')) return closePlate(); const b = e.target.closest('[data-pl]'); if (!b || b.classList.contains('off')) return; plateGear(b.dataset.pl); renderPlate(); };
   function renderSmith() {
@@ -5577,7 +5661,7 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
   }
   function tapAt(touch) {
     if (warpMode) { const c = cellAtMouse(), e = c && warpMode.list.find(x => x.t.q === c.q && x.t.r === c.r); if (e) warpTo(e.t); return; }
-    if (S.state !== 'play' || B || stashOpen || craftOpen || skillsOpen || bookOpen || menuOpen || shopOpen || hallOpen || springOpen) { sel = null; return; }
+    if (S.state !== 'play' || B || stashOpen || craftOpen || skillsOpen || bookOpen || menuOpen || shopOpen || hallOpen || springOpen || cheerOpen) { sel = null; return; }
     const c = cellAtMouse();
     sel = null; act(c, !!touch); // one tap is enough, on touch screens too
   }
@@ -5632,12 +5716,12 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
     if ((e.key === 'c' || e.key === 'C') && !B && S.state === 'play' && !stashOpen && !skillsOpen) { craftOpen ? closeCraft() : openCraft(); return; }
     if (e.target && e.target.tagName === 'INPUT') return;
     if (e.key === 'Escape' && warpMode) { endWarp(); return; }
-    if (e.key === 'Escape') { const any = inspectOpen || shopOpen || menuOpen || bookOpen || hallOpen || skillsOpen || aim || stashOpen || craftOpen || bagSel !== null || smithOpen || plateOpen || inflOpen || springOpen || $('skillAlert').style.display === 'flex';
+    if (e.key === 'Escape') { const any = inspectOpen || shopOpen || menuOpen || bookOpen || hallOpen || skillsOpen || aim || stashOpen || craftOpen || bagSel !== null || smithOpen || plateOpen || inflOpen || cheerOpen || springOpen || $('skillAlert').style.display === 'flex';
       if (!any && S.state === 'play' && !B) { openMenu('pause'); return; }
-      if (plateOpen) closePlate(); if (inflOpen) closeInfl(); if (inspectOpen) closeInspect(); else if (shopOpen) closeShop(); if (menuOpen) closeMenu(); if (bookOpen) closeBook(); if (inspectOpen) closeInspect(); if (hallOpen) closeHall(); if (skillsOpen) closeSkills(); if (aim) { aim = null; hudDirty = true; } if (stashOpen) closeStash(); if (craftOpen) closeCraft(); if (bagSel !== null) { bagSel = null; hudDirty = true; } } });
+      if (cheerOpen) closeCheer(); if (plateOpen) closePlate(); if (inflOpen) closeInfl(); if (inspectOpen) closeInspect(); else if (shopOpen) closeShop(); if (menuOpen) closeMenu(); if (bookOpen) closeBook(); if (inspectOpen) closeInspect(); if (hallOpen) closeHall(); if (skillsOpen) closeSkills(); if (aim) { aim = null; hudDirty = true; } if (stashOpen) closeStash(); if (craftOpen) closeCraft(); if (bagSel !== null) { bagSel = null; hudDirty = true; } } });
   window.addEventListener('contextmenu', (e) => e.preventDefault());
   // left or right click on the dim area outside a window closes it (battle, name, book choice, awaken, game-over and update windows stay open)
-  if (!TEST) { const OUT = { gmenu: () => menuOpen && closeMenu(), skills: () => skillsOpen && closeSkills(), craft: () => craftOpen && closeCraft(), stash: () => stashOpen && closeStash(), shop: () => shopOpen && closeShop(), spellbook: () => bookOpen && closeBook(), inspect: () => inspectOpen && closeInspect(), hall: () => hallOpen && closeHall(), skillAlert: () => { if ($('skillAlert').style.display !== 'none') closeSkillAlert(true); }, smith: () => smithOpen && closeSmith(), plate: () => plateOpen && closePlate(), infl: () => inflOpen && closeInfl(), springAsk: () => { if (springOpen && $('springAsk').style.display !== 'none') { closeSpring(); toast('You mark the spring. Return any time to heal'); } } };
+  if (!TEST) { const OUT = { gmenu: () => menuOpen && closeMenu(), skills: () => skillsOpen && closeSkills(), craft: () => craftOpen && closeCraft(), stash: () => stashOpen && closeStash(), shop: () => shopOpen && closeShop(), spellbook: () => bookOpen && closeBook(), inspect: () => inspectOpen && closeInspect(), hall: () => hallOpen && closeHall(), skillAlert: () => { if ($('skillAlert').style.display !== 'none') closeSkillAlert(true); }, smith: () => smithOpen && closeSmith(), plate: () => plateOpen && closePlate(), cheer: () => cheerOpen && closeCheer(), infl: () => inflOpen && closeInfl(), springAsk: () => { if (springOpen && $('springAsk').style.display !== 'none') { closeSpring(); toast('You mark the spring. Return any time to heal'); } } };
     let downEl = null; window.addEventListener('mousedown', (e) => { downEl = e.target; }, true);
     const out = (e) => { const el = e.target; if (el && el.classList && el.classList.contains('modal') && OUT[el.id] && (e.type === 'contextmenu' || downEl === el)) { OUT[el.id](); } };
     window.addEventListener('click', out); window.addEventListener('contextmenu', out); }
