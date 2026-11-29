@@ -170,7 +170,15 @@
   .act { font-size:14px; }
   /* short desktop windows: tighter slots so a full bag plus spells and buttons keep the map visible */
   @media (min-width:761px) and (max-height:760px) { .slot { width:44px; height:46px; } .slot.w2 { width:93px; } .slot img { width:28px; height:28px; } #bottom { gap:5px; bottom:4px; } #bagbar { padding:4px 6px; } .act { padding:5px 10px; } #zoomBtns { bottom:150px; } }
+  .modal .bx div[style*="display:flex"] { flex-wrap:wrap; }
+  .modal .bx { box-sizing:border-box; overflow-x:hidden; }
+  #holdTip { position:fixed; z-index:60; max-width:min(320px,86vw); background:#0c1610f2; color:#e8ffe8; border:2px solid #7dff8f; border-radius:8px; padding:8px 11px; font:600 14px/1.4 Verdana, Arial, sans-serif; box-shadow:0 6px 20px #000c; display:none; pointer-events:none; }
+  body.holdinfo .modal .bx, body.holdinfo #bagbar, body.holdinfo #stat, body.holdinfo #side { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
   @media (max-width:760px) {
+    .modal .act { min-width:0; max-width:none; flex:1 1 auto; padding:7px 9px; }
+    #zoomBtns { left:auto; right:12px; top:84px; bottom:auto; z-index:5; } body.pv-gear #zoomBtns, body.pv-map #zoomBtns { display:none; }
+    .modal .act[style*="min-width:260px"] { min-width:min(260px,80vw) !important; }
+    .modal .bx { padding-left:10px; padding-right:10px; }
     #side { width:auto; max-width:46vw; } #mapbox { display:none; } #spells .spell { width:44px; height:46px; }
     #gear { width:auto; max-width:42vw; padding:6px 8px; } #gear:not(.min) { max-width:none; width:200px; } #stat { width:150px; padding:6px 8px; } #stat .small { font-size:10px; }
     .slot { width:44px; height:48px; } .slot.w2 { width:93px; } .slot img { width:26px; height:26px; }
@@ -231,12 +239,13 @@
 <div id="side" class="ui"><div id="gear" class="panel"></div><div id="mapbox" class="panel"><canvas id="mini" width="232" height="150"></canvas></div></div>
 <div id="zoomBtns" class="ui"><button id="zIn" aria-label="Zoom in">+</button><button id="zCtr" aria-label="Reset view">&#9678;</button><button id="zOut" aria-label="Zoom out">&minus;</button></div>
 <div id="tip" class="ui"><span id="tipText"></span></div>
+<div id="holdTip"></div>
 <div id="htip"></div>
 <div id="lvlBanner" class="ui"><span class="lb"><h1 id="lvlH">LEVEL UP!</h1><div id="lvlSub"></div></span></div>
 <div id="toast" class="ui"><span id="toastText"></span></div>
 <div id="bottom" class="ui">
   <div id="actions"></div>
-  <div id="bagbar" class="panel"><div id="spellrow"><div id="spells"></div><button class="btn" id="bookBtn">SPELLBOOK<small style="display:block;font-size:9px;font-weight:400" id="bookSub"></small></button><button class="btn" id="stashBtn" style="display:none">STASH<small style="display:block;font-size:9px;font-weight:400">take items &middot; key T</small></button></div><div id="itemrow"><div id="bag"></div><button class="btn alt" id="craftBtn">CRAFT<small style="display:block;font-size:9px;font-weight:400">key C</small></button><button class="btn" id="skillBtn">SKILLS<small style="display:block;font-size:9px;font-weight:400">key K</small></button></div></div>
+  <div id="bagbar" class="panel"><div id="spellrow"><div id="spells"></div><button class="btn" id="bookBtn" data-tip="Spellbook: see the spells you know. At a shrine you choose which ones to carry">SPELLBOOK<small style="display:block;font-size:9px;font-weight:400" id="bookSub"></small></button><button class="btn" id="stashBtn" style="display:none">STASH<small style="display:block;font-size:9px;font-weight:400">take items &middot; key T</small></button></div><div id="itemrow"><div id="bag"></div><button class="btn alt" id="craftBtn" data-tip="Craft: turn materials from your bag into tools, potions, bombs and arrows (key C)">CRAFT<small style="display:block;font-size:9px;font-weight:400">key C</small></button><button class="btn" id="skillBtn" data-tip="Skills: spend skill points from levelling up on your skill tree (key K)">SKILLS<small style="display:block;font-size:9px;font-weight:400">key K</small></button></div></div>
 </div>
 <div id="battle" class="modal"><div class="bx">
   <canvas id="bc" width="160" height="84"></canvas>
@@ -790,7 +799,7 @@
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 99;
+  const BUILD = 100;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -1524,6 +1533,7 @@
     $('spNo').onclick = () => { closeSpring(); toast('You mark the spring. Return any time to heal'); };
   }
   let floatOn = true; try { floatOn = localStorage.getItem('hexfloat') !== '0'; } catch (e) {}
+  let holdInfo = false; try { holdInfo = localStorage.getItem('hexholdinfo') === '1'; } catch (e) {}
   const bobA = (t) => floatOn ? Math.sin(gt * 1.5 + t.phase) * 2.6 : 0;
   let autoEq = true; try { autoEq = localStorage.getItem('hexautoeq') !== '0'; } catch (e) {}
   function autoEquip(t) {
@@ -5239,6 +5249,7 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
         '<button class="act" data-mt="guide" style="min-width:260px">How to play</button>' +
         '<button class="act" id="openZC" style="min-width:260px">More games at zerocrunch.ca<small>opens in a new tab</small></button>' +
         '<button class="act' + (floatOn ? ' hot' : '') + '" id="setFloat" style="min-width:260px">Floating tiles: ' + (floatOn ? 'ON' : 'OFF') + '<small>hexes gently bob up and down</small></button>' +
+        '<button class="act' + (holdInfo ? ' hot' : '') + '" id="setHold" style="min-width:260px">Long press for info: ' + (holdInfo ? 'ON' : 'OFF') + '<small>press and hold a button, item or slot to read about it</small></button>' +
         '<button class="act' + (hallMine ? ' hot' : '') + '" id="setHallMine" style="min-width:260px">Hall of Greats: ' + (hallMine ? 'all my runs' : 'best run per player') + '<small>how your own runs appear on the board</small></button>' +
         '<button class="act' + (autoEq ? ' hot' : '') + '" id="setAutoEq" style="min-width:260px">Auto-equip better gear: ' + (autoEq ? 'ON' : 'OFF') + '<small>picks up and wears gear that beats what you have</small></button>' +
         (endArm ? '<div class="note" style="max-width:420px;text-align:center;color:#ffb8a8;margin:6px 0 0"><b>End this run now?</b> It will <b>not count towards the Hall of Greats</b>, and its autosave is deleted. This cannot be undone.</div>' +
@@ -5269,6 +5280,7 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
     if (t.closest('#mnClose') || t.closest('#mnClose2')) return closeMenu();
     if (t.closest('#endRun')) { endArm = true; return renderMenu(); }
     if (t.closest('#openZC')) { window.open('https://zerocrunch.ca', '_blank', 'noopener'); return; }
+    if (t.closest('#setHold')) { holdInfo = !holdInfo; document.body.classList.toggle('holdinfo', holdInfo); try { localStorage.setItem('hexholdinfo', holdInfo ? '1' : '0'); } catch (e) {} return renderMenu(); }
     if (t.closest('#setFloat')) { floatOn = !floatOn; try { localStorage.setItem('hexfloat', floatOn ? '1' : '0'); } catch (e) {} return renderMenu(); }
     if (t.closest('#setHallMine')) { setHallMine(!hallMine); return renderMenu(); }
     if (t.closest('#setAutoEq')) { autoEq = !autoEq; try { localStorage.setItem('hexautoeq', autoEq ? '1' : '0'); } catch (e) {} return renderMenu(); }
@@ -5834,6 +5846,24 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
       if (!any && S.state === 'play' && !B) { openMenu('pause'); return; }
       if (cheerOpen) closeCheer(); if (plateOpen) closePlate(); if (inflOpen) closeInfl(); if (inspectOpen) closeInspect(); else if (shopOpen) closeShop(); if (menuOpen) closeMenu(); if (bookOpen) closeBook(); if (inspectOpen) closeInspect(); if (hallOpen) closeHall(); if (skillsOpen) closeSkills(); if (aim) { aim = null; hudDirty = true; } if (stashOpen) closeStash(); if (craftOpen) closeCraft(); if (bagSel !== null) { bagSel = null; hudDirty = true; } } });
   window.addEventListener('contextmenu', (e) => e.preventDefault());
+  // ---------- long press for info (menu option): hold anything with a description to read it ----------
+  if (!TEST) {
+    document.body.classList.toggle('holdinfo', holdInfo);
+    let hp = null, eatClick = false; const ht = $('holdTip');
+    const infoOf = (el) => { const x = el && el.closest && el.closest('[title],[data-tip]'); if (!x || x.id === 'holdTip') return null; const t = (x.dataset && x.dataset.tip) || x.getAttribute('title'); return t && t.trim() ? { x, t } : null; };
+    const hideTip = () => { ht.style.display = 'none'; };
+    window.addEventListener('pointerdown', (e) => {
+      hideTip(); if (!holdInfo || e.target === canvas) return; const inf = infoOf(e.target); if (!inf) return;
+      hp = { x: e.clientX, y: e.clientY, inf, tm: setTimeout(() => {
+        const r = inf.x.getBoundingClientRect(); ht.textContent = inf.t; ht.style.display = 'block';
+        const w = ht.offsetWidth, h = ht.offsetHeight; let left = Math.min(window.innerWidth - w - 8, Math.max(8, r.left + r.width / 2 - w / 2)), top = r.top - h - 10; if (top < 8) top = r.bottom + 10;
+        ht.style.left = left + 'px'; ht.style.top = Math.min(window.innerHeight - h - 8, top) + 'px'; eatClick = true; hp = null; if (navigator.vibrate) try { navigator.vibrate(15); } catch (_) {} }, 520) };
+    }, true);
+    const cancel = (e) => { if (hp && (!e || e.type !== 'pointermove' || Math.hypot(e.clientX - hp.x, e.clientY - hp.y) > 12)) { clearTimeout(hp.tm); hp = null; } };
+    window.addEventListener('pointermove', cancel, true); window.addEventListener('pointercancel', cancel, true);
+    window.addEventListener('pointerup', (e) => { cancel(); if (eatClick) setTimeout(hideTip, 2600); }, true);
+    window.addEventListener('click', (e) => { if (eatClick) { eatClick = false; e.preventDefault(); e.stopPropagation(); } }, true);
+  }
   // left or right click on the dim area outside a window closes it (battle, name, book choice, awaken, game-over and update windows stay open)
   if (!TEST) { const OUT = { gmenu: () => menuOpen && closeMenu(), skills: () => skillsOpen && closeSkills(), craft: () => craftOpen && closeCraft(), stash: () => stashOpen && closeStash(), shop: () => shopOpen && closeShop(), spellbook: () => bookOpen && closeBook(), inspect: () => inspectOpen && closeInspect(), hall: () => hallOpen && closeHall(), skillAlert: () => { if ($('skillAlert').style.display !== 'none') closeSkillAlert(true); }, smith: () => smithOpen && closeSmith(), plate: () => plateOpen && closePlate(), cheer: () => cheerOpen && closeCheer(), infl: () => inflOpen && closeInfl(), springAsk: () => { if (springOpen && $('springAsk').style.display !== 'none') { closeSpring(); toast('You mark the spring. Return any time to heal'); } } };
     let downEl = null; window.addEventListener('mousedown', (e) => { downEl = e.target; }, true);
