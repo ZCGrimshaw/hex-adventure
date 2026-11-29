@@ -256,6 +256,7 @@
 <div id="warpBar" class="ui"><span>Choose a shrine to warp to <b>(costs 1 crystal)</b></span><button class="act" id="warpCancel">Cancel</button></div>
 <div id="skillAlert" class="modal"><div class="bx" id="skillAlertBox" style="width:min(420px,94vw);text-align:center;border-color:#ffd23a"></div></div>
 <div id="hireAsk" class="modal"><div class="bx" id="hireBox" style="width:min(460px,94vw);text-align:center;border-color:#ffd23a"></div></div>
+<div id="plate" class="modal"><div class="bx" id="plateBox" style="width:min(680px,95vw);border-color:#c8d0e0"></div></div>
 <div id="smith" class="modal"><div class="bx" id="smithBox" style="width:min(640px,95vw);border-color:#ff9a3a"></div></div>
 <div id="shop" class="modal"><div class="bx" id="shopBox" style="width:min(940px,96vw);border-color:#ffd23a"></div></div>
 <div id="inspect" class="modal"><div class="bx" id="inspectBox" style="width:min(520px,95vw);text-align:center"></div></div>
@@ -784,7 +785,7 @@
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 93;
+  const BUILD = 94;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -882,7 +883,7 @@
   function addDue(list) { for (const x of list) if (S.due.length < 10) S.due.push(x); }
 
   function rollType(d) {
-    const w = [['grass', 26], ['tree', 9], ['bush', 3.6], ['river', 3], ['stone', 5], ['chest', 5], ['gear', 3.5]];
+    const w = [['grass', 26], ['tree', 9], ['bush', 3.6], ['river', 3], ['stone', 5], ['chest', 5], ['gear', 2]];
     if (d >= 2) w.push(['monster', 14 + Math.min(16, d / 10)]);
     if (d >= 4) w.push(['rune', 2]);
     if (d >= 6) w.push(['vines', 3], ['flint', 2.5], ['burning', 1.4]);
@@ -894,7 +895,7 @@
     if (d >= 15) w.push(['trap', 2 + Math.min(4, d / 50)]);
     if (d >= 16) w.push(['boulder', 1.5]);
     if (d >= 18) w.push(['ice', 1.6], ['lake', 1.4]);
-    if (d >= 20) w.push(['vault', 1]);
+    if (d >= 20) w.push(['vault', 1], ['merchant', .3]);
     if (d >= 25) w.push(['crystal', 1.3]);
     if (d >= 40) w.push(['cdoor', .8]);
     return wpick(w);
@@ -1314,7 +1315,7 @@
     const ripe = t.ripe ? 1 : 0, rot = t.rot ? 1 : 0; t.ripe = 0; t.rot = 0;
     t.type = 'opened'; stats.chests++;
     const d = curD(), g = Math.max(1, Math.round((ri(4, 10) + Math.floor(d / 6)) * (ripe ? 1.5 : rot ? .5 : 1))); P.gold += gm(g); stats.gold += g;
-    t.loot.push(randItem(d)); if (!rot && rnd() < 0.5) t.loot.push(randItem(d)); if (ripe) t.loot.push(randItem(d)); if (!rot && rnd() < 0.5 + .12 * sk('luck') + (ripe ? .2 : 0)) t.loot.push(makeGear(d));
+    t.loot.push(randItem(d)); if (!rot && rnd() < 0.5) t.loot.push(randItem(d)); if (ripe) t.loot.push(randItem(d)); if (!rot && rnd() < 0.32 + .1 * sk('luck') + (ripe ? .2 : 0)) t.loot.push(makeGear(d));
     maybeKey(t);
     if (t.vault) { t.vault = false; P.gold += gm(g * 2); stats.gold += g * 2; t.loot.push(makeGear(d, 2)); }
     if (t.rich) { t.rich = false; P.gold += gm(g); stats.gold += g; t.loot.push(makeGear(d, 1)); t.loot.push({ kind: 'item', id: pick(['hpot', 'mpot']) }); }
@@ -1922,7 +1923,8 @@
     if (id === 'stone') { const w = P.eq.weapon;
       O.push({ label: 'Use: sharpen weapon', sub: w ? '+1 ATK to ' + w.name + ' (' + (w.sharp || 0) + '/' + upCap() + ')' : '', off: (!w && 'You have no weapon') || ((w.sharp || 0) >= upCap() && 'It is as sharp as it gets for now (more at the next 100-tile milestone)'),
         run() { spend(); w.atk++; w.sharp = (w.sharp || 0) + 1; toast(w.name + ' sharpened: ATK +' + w.atk); } }); }
-    if (id === 'iron') { const a = P.eq.chest;
+    if (id === 'iron') { O.push({ label: 'Use: reinforce armor', sub: 'choose a piece: +1 DEF each', better: ARMOR.some(sl => P.eq[sl] && (P.eq[sl].plate || 0) < upCap()), off: !ARMOR.some(sl => P.eq[sl]) && 'You are not wearing any armor', run() { later(openPlate, 0); } }); }
+    if (id === 'iron' && false) { const a = P.eq.chest;
       O.push({ label: 'Use: reinforce armor', sub: a ? '+1 DEF to ' + a.name + ' (' + (a.plate || 0) + '/' + upCap() + ')' : '', off: (!a && 'You need chest armor') || ((a.plate || 0) >= upCap() && 'It cannot take more plating for now (more at the next 100-tile milestone)'),
         run() { spend(); a.def++; a.plate = (a.plate || 0) + 1; toast(a.name + ' reinforced: DEF +' + a.def); } }); }
     for (const r of RECIPES) if (r.needs[id] && recipeKnown(r)) {
@@ -2160,7 +2162,7 @@
     if (m.heldXp) msg += ' You reclaim ' + m.heldXp + ' lost XP!';
     blog(msg); gainXp(m.xp + m.heldXp);
     if (rnd() < .38) t.loot.push(rnd() < .5 ? { kind: 'item', id: 'meat' } : randItem(d));
-    if (m.elite || rnd() < .1) t.loot.push(makeGear(d, m.elite ? 1 : 0));
+    if ((m.elite && rnd() < .6) || rnd() < .06) t.loot.push(makeGear(d, m.elite ? 1 : 0));
     if (m.elite && rnd() < .5) t.loot.push({ kind: 'item', id: 'crystal' });
     if (m.hoard) { const g2 = ri(6, 14) * m.hoard + Math.floor(d / 5); P.gold += gm(g2); stats.gold += g2; t.loot.push(randItem(d), randItem(d)); if (m.hoard > 1) t.loot.push(makeGear(d, 1)); blog('The Mimic spills its hoard: +' + g2 + ' gold and loot!'); }
     if ((m.base.s === 'beast' || m.base.s === 'bear') && rnd() < .45) t.loot.push({ kind: 'item', id: 'hide' });
@@ -5363,6 +5365,31 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
   function smithItems() { const out = []; for (const [sl, lab] of SLOTS) if (P.eq[sl]) out.push({ g: P.eq[sl], where: 'Worn: ' + lab, ref: 'eq:' + sl }); P.bag.forEach((e, i) => { if (typeof e !== 'string') out.push({ g: e, where: 'In your bag', ref: 'bag:' + i }); }); return out; }
   function openSmith() { if (TEST || B || S.state !== 'play') return; smithOpen = true; springOpen = true; $('smith').style.display = 'flex'; renderSmith(); }
   function closeSmith() { smithOpen = false; springOpen = false; $('smith').style.display = 'none'; hudDirty = true; }
+  // ---------- plating: hammer iron ore onto any piece of armor you wear ----------
+  const ARMOR = ['shield', 'helmet', 'chest', 'legs', 'boots'];
+  let plateOpen = false;
+  function openPlate() { if (TEST || B || S.state !== 'play') return; plateOpen = true; springOpen = true; $('plate').style.display = 'flex'; renderPlate(); }
+  function closePlate() { plateOpen = false; springOpen = false; $('plate').style.display = 'none'; hudDirty = true; }
+  function plateGear(sl) {
+    const a = P.eq[sl], i = P.bag.indexOf('iron'); if (!a || i < 0 || (a.plate || 0) >= upCap()) return false;
+    P.bag.splice(i, 1); stats.items++; a.def++; a.plate = (a.plate || 0) + 1; bagSel = null; hudDirty = true;
+    const w = toWorld(guy.q, guy.r); burst(w.x, w.y - 12, 16, ['#c8d0e0', '#ffffff', '#ffb04a'], 40, -30, 10); toast(a.name + ' reinforced: DEF ' + a.def); return true;
+  }
+  function renderPlate() {
+    if (TEST || !plateOpen) return; const iron = P.bag.filter(x => x === 'iron').length, cap = upCap();
+    let h = '<h2 style="color:#c8d0e0;letter-spacing:3px">REINFORCE ARMOR</h2><div class="note" style="margin:0 0 10px">Each iron ore adds +1 DEF to one piece. Iron ore in your bag: <b style="color:#ffd23a">' + iron + '</b> &middot; each piece takes up to ' + cap + ' plates (more every 100 tiles).</div>';
+    for (const sl of ARMOR) {
+      const a = P.eq[sl], lab = SLOTS.find(x => x[0] === sl)[1];
+      if (!a) { h += '<div class="rec" style="align-items:center;opacity:.55"><span style="width:48px;height:48px;display:inline-flex;align-items:center;justify-content:center;border:2px dashed #556;border-radius:6px;font-size:11px">' + lab + '</span><span class="grow"><b>' + lab + '</b><br><span style="font-size:12px">Nothing equipped</span></span></div>'; continue; }
+      const n = a.plate || 0; let pips = ''; for (let k = 0; k < cap; k++) pips += '<i class="pip' + (k < n ? ' on' : '') + '"></i>';
+      const off = n >= cap ? 'Fully plated' : !iron && 'No iron ore';
+      h += '<div class="rec" style="align-items:center"><img src="' + gearIconURL(a) + '" style="width:48px;height:48px"><span class="grow"><b style="color:' + a.col + '">' + a.name + '</b> <span style="opacity:.7">&middot; ' + lab + '</span><br><span style="font-size:13px">DEF <b>' + (a.def || 0) + '</b> &middot; plated ' + n + ' / ' + cap + '</span><div class="pips" style="justify-content:flex-start">' + pips + '</div></span>' +
+        '<button class="act buy' + (off ? ' off' : '') + '" data-pl="' + sl + '">' + (n >= cap ? 'Maxed' : '+1 DEF') + '<small>' + (off || 'use 1 iron ore') + '</small></button></div>';
+    }
+    h += '<div style="text-align:center;margin-top:10px"><button class="act" id="plClose">Done</button></div>';
+    $('plateBox').innerHTML = h;
+  }
+  if (!TEST) $('plateBox').onclick = (e) => { if (e.target.closest('#plClose')) return closePlate(); const b = e.target.closest('[data-pl]'); if (!b || b.classList.contains('off')) return; plateGear(b.dataset.pl); renderPlate(); };
   function renderSmith() {
     if (TEST || !smithOpen) return;
     let h = '<h2 style="color:#ff9a3a;letter-spacing:3px">BLACKSMITH</h2><div class="note" style="margin:0 0 8px">Gold <b style="color:#ffd23a">' + P.gold + '</b> · Each piece can be reforged up to +' + upCap() + ', a little stronger each time.</div>';
@@ -5579,12 +5606,12 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
     if ((e.key === 'c' || e.key === 'C') && !B && S.state === 'play' && !stashOpen && !skillsOpen) { craftOpen ? closeCraft() : openCraft(); return; }
     if (e.target && e.target.tagName === 'INPUT') return;
     if (e.key === 'Escape' && warpMode) { endWarp(); return; }
-    if (e.key === 'Escape') { const any = inspectOpen || shopOpen || menuOpen || bookOpen || hallOpen || skillsOpen || aim || stashOpen || craftOpen || bagSel !== null || smithOpen || springOpen || $('skillAlert').style.display === 'flex';
+    if (e.key === 'Escape') { const any = inspectOpen || shopOpen || menuOpen || bookOpen || hallOpen || skillsOpen || aim || stashOpen || craftOpen || bagSel !== null || smithOpen || plateOpen || springOpen || $('skillAlert').style.display === 'flex';
       if (!any && S.state === 'play' && !B) { openMenu('pause'); return; }
-      if (inspectOpen) closeInspect(); else if (shopOpen) closeShop(); if (menuOpen) closeMenu(); if (bookOpen) closeBook(); if (inspectOpen) closeInspect(); if (hallOpen) closeHall(); if (skillsOpen) closeSkills(); if (aim) { aim = null; hudDirty = true; } if (stashOpen) closeStash(); if (craftOpen) closeCraft(); if (bagSel !== null) { bagSel = null; hudDirty = true; } } });
+      if (plateOpen) closePlate(); if (inspectOpen) closeInspect(); else if (shopOpen) closeShop(); if (menuOpen) closeMenu(); if (bookOpen) closeBook(); if (inspectOpen) closeInspect(); if (hallOpen) closeHall(); if (skillsOpen) closeSkills(); if (aim) { aim = null; hudDirty = true; } if (stashOpen) closeStash(); if (craftOpen) closeCraft(); if (bagSel !== null) { bagSel = null; hudDirty = true; } } });
   window.addEventListener('contextmenu', (e) => e.preventDefault());
   // left or right click on the dim area outside a window closes it (battle, name, book choice, awaken, game-over and update windows stay open)
-  if (!TEST) { const OUT = { gmenu: () => menuOpen && closeMenu(), skills: () => skillsOpen && closeSkills(), craft: () => craftOpen && closeCraft(), stash: () => stashOpen && closeStash(), shop: () => shopOpen && closeShop(), spellbook: () => bookOpen && closeBook(), inspect: () => inspectOpen && closeInspect(), hall: () => hallOpen && closeHall(), skillAlert: () => { if ($('skillAlert').style.display !== 'none') closeSkillAlert(true); }, smith: () => smithOpen && closeSmith(), springAsk: () => { if (springOpen && $('springAsk').style.display !== 'none') { closeSpring(); toast('You mark the spring. Return any time to heal'); } } };
+  if (!TEST) { const OUT = { gmenu: () => menuOpen && closeMenu(), skills: () => skillsOpen && closeSkills(), craft: () => craftOpen && closeCraft(), stash: () => stashOpen && closeStash(), shop: () => shopOpen && closeShop(), spellbook: () => bookOpen && closeBook(), inspect: () => inspectOpen && closeInspect(), hall: () => hallOpen && closeHall(), skillAlert: () => { if ($('skillAlert').style.display !== 'none') closeSkillAlert(true); }, smith: () => smithOpen && closeSmith(), plate: () => plateOpen && closePlate(), springAsk: () => { if (springOpen && $('springAsk').style.display !== 'none') { closeSpring(); toast('You mark the spring. Return any time to heal'); } } };
     let downEl = null; window.addEventListener('mousedown', (e) => { downEl = e.target; }, true);
     const out = (e) => { const el = e.target; if (el && el.classList && el.classList.contains('modal') && OUT[el.id] && (e.type === 'contextmenu' || downEl === el)) { OUT[el.id](); } };
     window.addEventListener('click', out); window.addEventListener('contextmenu', out); }
