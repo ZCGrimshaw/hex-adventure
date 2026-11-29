@@ -86,6 +86,11 @@
   #bLog { height:64px; overflow:hidden; margin:6px 0; background:#050a07; border:1px solid #33463a; border-radius:5px; padding:5px 8px; font-size:11.5px; line-height:1.35; font-weight:400; display:flex; flex-direction:column; justify-content:flex-end; }
   #bBtns { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
   #bBtns .act { min-width:96px; }
+  #talk .bx { width:min(760px,97vw); }
+  #tc { width:100%; max-width:max(260px, calc((100vh / var(--uz, 1) - 380px) * 1.9)); margin:0 auto; aspect-ratio:160/84; border:2px solid #000; border-radius:6px; display:block; background:#000; }
+  #tBody { max-height:46vh; overflow:auto; margin-top:4px; text-align:left; }
+  #tBody .say { background:#050a07; border:1px solid #33463a; border-radius:5px; padding:8px 10px; margin:4px 0 8px; font-size:14px; line-height:1.4; font-style:italic; }
+  #tBody .tbtns { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin-top:8px; }
   .grid { display:grid; grid-template-columns:repeat(8,52px); gap:4px; justify-content:center; grid-auto-flow:row dense; }
   .grid .slot { width:52px; }
   .grid .slot.w2 { grid-column:span 2; width:auto; }
@@ -258,6 +263,11 @@
   <div id="bLog"></div>
   <div id="bBtns"></div>
 </div></div>
+<div id="talk" class="modal"><div class="bx">
+  <canvas id="tc" width="160" height="84"></canvas>
+  <div style="margin-top:6px;text-align:left"><b id="tName" style="font-size:16px;color:#ffe9a0"></b> <span id="tTitle" class="small" style="opacity:.8"></span></div>
+  <div id="tBody"></div>
+</div></div>
 <div id="awaken" class="modal"></div>
 <div id="gmenu" class="modal"><div class="bx" id="menuBox" style="width:min(760px,96vw)"></div></div>
 <div id="spellbook" class="modal"><div class="bx" id="bookBox" style="width:min(560px,95vw)"></div></div>
@@ -346,6 +356,7 @@
     pickaxe: { name: 'Pickaxe', d: 'Smashes boulders. Never used up', size: 2 },
     setrec:  { name: 'Obsidian Set recipe', d: 'A smith\'s diagram for one piece of the Obsidian Set. Read it to learn the piece, then forge it at any blacksmith' },
     antidote:{ name: 'Antidote', d: 'Protects you from poison for a whole poison bog crossing. Used up automatically when you step into a bog' },
+    degg:    { name: 'Dragon egg', d: 'Warm and heavy. Its mother hunts whoever carries it. A king will pay well for it, or carry it 50 tiles and see what hatches' },
     clasp:   { name: 'Clasp of Salvation', d: 'If you fall in battle, it shatters instead of you losing your gear: you keep everything you carry. Works on its own. You can only carry one' },
     shovel:  { name: 'Shovel', d: 'Dig up any grass hex you stand on for buried goodies. Wears out after 20 digs', size: 2 },
     obsidian:{ name: 'Obsidian', d: 'Volcanic glass. Temper your weapon with it for +2 attack, beyond what a smith can do (up to 3 times)' },
@@ -512,6 +523,7 @@
     torch: [["....y.....","...yfy....","...fyf....","...fff....","....w.....","....w.....","....w.....","....w.....","....w....."], { w: '#8a5a2a', f: '#ff6a1a', y: '#ffe14a' }],
     setrec: [["..wwwwww..",".wWWWWWWw.",".wWkkWWWw.",".wWkpkWWw.",".wWWkkWWw.",".wWWWWWWw.","..wwwwww.."], { w: '#c8b890', W: '#f0e6c8', k: '#2a1a3a', p: '#8a6ac8' }],
     antidote: [["....kk....","....ww....","...wggw...","..wgGggw..","..wggggw..","..wgggGw..","...wwww..."], { k: '#8a5a2a', w: '#e0f0e8', g: '#4ad870', G: '#b8ffc8' }],
+    degg: [["...gggg...","..gGGggg..",".gGgggsgg.",".ggsggggg.",".gggggsgg.",".gsgggggg.","..ggsggg..","...gggg..."], { g: '#3a9a6a', G: '#8af0b8', s: '#1a4a3a' }],
     clasp: [["...yyyy...","..yYwwYy..",".yYwccwYy.",".ywcCCcwy.",".ywcCCcwy.",".yYwccwYy.","..yYwwYy..","...yyyy..."], { y: '#b8862a', Y: '#f8d860', w: '#ffffff', c: '#2a9ae0', C: '#9ae8ff' }],
     shovel: [["........ss",".......sSs","......w.s.",".....w....","....w.....","..ssw.....",".sSSs.....","sSSs......",".ss......."], { s: '#a8b0b8', S: '#e0e6ec', w: '#8a5a2a' }],
     obsidian: [["...kk.....","..kKkk....",".kKpkkk...",".kkpKkkk..","..kkkkPk..","...kkkk...","....kk...."], { k: '#1a1424', K: '#4a3a6a', p: '#7a5aa8', P: '#c8a8ff' }],
@@ -676,6 +688,33 @@
       const d = Math.max(2, Math.round(maxHP() * .08)); P.hp = Math.max(1, P.hp - d); P.mp = Math.max(0, P.mp - 2); toast('The bitter cold bites: -' + d + ' HP, -2 MP. A lit torch would keep you warm for the whole crossing.'); }
     hudDirty = true;
   }
+  // the dragon nest: steal the egg and its mother hunts you until the egg reaches a king, she is slain, or it hatches
+  const eggCount = () => countOf('degg', true);
+  const eggMom = () => [...mons.values()].find(m => m.dnest);
+  function takeEgg(t) {
+    if (bagUsed() >= P.bagCap) return toast('Your bag is full'); if (S.cave) return;
+    t.egg = false; P.bag.push('degg'); P.seen.degg = 1; P.eggT = 0; S.eggNest = key(t.q, t.r);
+    const base = MON.find(m => m.n === 'Dragon'), m = makeMonster(Math.max(curD(), S.revealed) + 10, { base, elite: true, lv: 2 }); m.name = t.dname || 'The dragon mother';
+    m.maxHp = Math.round(m.maxHp * 1.4); m.hp = m.maxHp; m.xp = Math.round(m.xp * 1.5); m.dnest = key(t.q, t.r); m.roam = true; m.hunted = true; m.eggHunt = true; m.cool = gt + 1.5;
+    const spot = farSpot(5, 7) || farSpot(3, 9); if (spot) placeMon(m, spot.q, spot.r);
+    flash = .35; hudDirty = true; cheer('egg', 'You took the dragon egg!', ['A furious roar shakes the sky: ' + m.name + ' is coming for you', 'She will hunt you wherever you go while you carry her egg', S.quest && S.quest.type === 'egg' ? 'Get it to a castle throne before you fight her, and she will fly home in peace' : 'Carry it 50 tiles and it will hatch... or find a king who wants one'], '&#128009;');
+  }
+  function farSpot(lo, hi) { const c = [...tiles.values()].filter(t => { const d = hd(t.q - guy.q, t.r - guy.r); return d >= lo && d <= hi && !blocked(t) && !monAt(t.q, t.r) && t.type !== 'shrine' && !SPECIAL[t.type]; }); return c.length ? pick(c) : null; }
+  function eggHome(why) {   // the egg flies back to its nest, and so does its mother
+    let gone = false; for (let n = eggCount(); n > 0; n--) { takeItems('degg', 1); gone = true; }
+    const nt = S.eggNest && tiles.get(S.eggNest); if (gone && nt) nt.egg = true;
+    const m = eggMom(); if (m && gone) mons.delete(key(m.q, m.r)); P.eggT = 0; return gone;
+  }
+  function calmMom() { const m = eggMom(); if (!m || m.fought) return false; m.roam = false; m.hunted = false; m.eggHunt = false; m.calm = true; mons.delete(key(m.q, m.r)); const nt = tiles.get(m.dnest); if (nt && !monAt(nt.q, nt.r)) placeMon(m, nt.q, nt.r); return true; }
+  function eggTick() {   // one tile explored while carrying the egg
+    if (!eggCount()) return; P.eggT = (P.eggT || 0) + 1;
+    if (P.eggT >= 50 && P.bag.includes('degg')) {
+      if (pet) { if (P.eggT % 10 === 0) toast('The dragon egg is ready to hatch, but it will not while another animal is with you'); return; }
+      P.bag.splice(P.bag.indexOf('degg'), 1); const mx = petMaxHp('dragon', 1), w = toWorld(guy.q, guy.r); pet = { q: guy.q, r: guy.r, x: w.x - 10, y: w.y, home: { q: guy.q, r: guy.r }, hp: mx, max: mx, face: -1, kind: 'dragon', lvl: 1, hunger: 0 };
+      burst(w.x, w.y - 10, 30, ['#7aff9a', '#ffffff', '#ffd23a'], 60, -30); flash = .3; hudDirty = true;
+      cheer('hatch', 'The egg hatches!', ['A baby dragon blinks up at you, and decides you are its mother now', 'It follows you and fights beside you, like any animal companion', ...(eggMom() ? ['Its real mother is still out there, and still angry...'] : [])], '&#128050;');
+    }
+  }
   function finishPath(t) {
     const p = (S.paths || []).find(x => x.id === t.pid); if (!p || p.done) return; p.done = true; PK = null; stats.puzzles++;
     for (const [q, r] of p.cells) { const c = tiles.get(key(q, r)); if (c && (c.type === 'bog' || c.type === 'waste')) c.type = 'grass', c.cleansed = 1; }
@@ -801,6 +840,7 @@
     if (d.P.book === undefined) d.P.book = Object.keys(d.P.spells || {}).length > 0;
     if (d.P.sk === undefined) d.P.sk = {};
     if (!d.P.loadout) d.P.loadout = SP_ORDER.filter(k => d.P.spells && d.P.spells[k]).slice(0, 3);
+    d.P.eggT = d.P.eggT || 0;
     d.S = Object.assign({ nextCastle: (d.S && d.S.revealed || 0) + 30, quest: null, offer: null, miles: 0, paths: [], anti: 0, warm: 0, stash: [], stashCap: 40, due: [], nextBoss: 50, boss: null, bossN: 0, gems: 0, cave: null, caves: {}, log: [], firstCave: 25, lastCave: -99, caveSeen: false, keyDue: false, gemsSpent: 0, freeRests: 0, nextHire: (d.S && d.S.revealed || 0) + 25, nextSmith: (d.S && d.S.revealed || 0) + 45, nextShop: (d.S && d.S.revealed || 0) + 20, vaultAt: 0, lastShrine: (d.S && d.S.revealed || 0) - 10 }, d.S);
     if (d.S.sb === undefined) { d.S.sb = 0; d.S.realm = false; if (d.tiles instanceof Map) for (const t of d.tiles.values()) if (t.type === 'shrine') { if (t.sb > d.S.sb) d.S.sb = t.sb; if (t.realm) d.S.realm = true; }   // build 78 kept brick counts per shrine; now they are shared
       if (d.S.caves) for (const k in d.S.caves) if (d.S.caves[k] && d.S.caves[k].c && d.S.caves[k].c.realm && k !== 'realm') { d.S.caves.realm = d.S.caves[k]; delete d.S.caves[k]; d.S.realm = true; } }
@@ -857,7 +897,7 @@
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 107;
+  const BUILD = 108;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -990,7 +1030,7 @@
     if (d >= 20) w.push(['merchant', .3]);
     if (d >= 50) w.push(['vault', 1]);
     if (d >= 100) w.push(['lava', 1.3], ['bogpath', .55]);
-    if (d >= 200) w.push(['wastepath', .5]);
+    if (d >= 200) w.push(['wastepath', .5], ['dnest', .3]);
     if (d >= 200) w.push(['nest', .8], ['obelisk', .45]);
     if (d >= 25) w.push(['crystal', 1.3]);
     if (d >= 50) w.push(['cdoor', .8]);
@@ -1026,6 +1066,7 @@
     else if (far && !S.cave && d >= (S.nextCastle || 1e9) && d - S.lastShrine >= 3) { type = 'castle'; S.nextCastle = d + ri(110, 160); }
     else if (far && !S.cave && d >= S.nextShop && d - S.lastShrine >= 3) { type = 'town'; S.nextShop = d + ri(40, 60); }
     else if (far && unlocked('hire') && d >= (S.nextHire || 1e9) && d >= 14 && d - S.lastShrine >= 3) { type = 'hireling'; S.nextHire = d + ri(75, 120); }
+    else if (far && !S.cave && S.quest && S.quest.type === 'egg' && !S.quest.nest && d >= S.quest.at) { type = 'dnest'; S.quest.nest = 1; }
     else if (d === 2 && !P.eq.weapon) { type = 'gear'; t.loot.push(makeGear(0, 0, 'weapon')); }
     else if (d === 8 && !Object.keys(P.spells).length) type = 'rune';
     else if (!S.caveSeen && d >= S.firstCave) type = 'cave';
@@ -1054,6 +1095,7 @@
       case 'lava': t.type = type; break;
       case 'bogpath': case 'wastepath': if (S.cave || !makePath(t, type === 'bogpath' ? 'bog' : 'waste')) t.type = 'grass'; break;
       case 'nest': t.type = type; t.nt = 0; break;
+      case 'dnest': if (S.cave) t.type = 'grass'; else { t.type = 'dnest'; t.egg = true; t.dname = pick(BEASTN) + ' ' + pick(EPI.fire); } break;
       case 'obelisk': t.type = type; break;
       case 'boulder': t.type = type; if (!countOf('pickaxe', true)) addDue(['ore', 'ore', 'tree']); break;
       case 'cliff': t.type = type; addDue(['vines', 'tree', 'tree']); break;
@@ -1239,7 +1281,7 @@
   const EPI = { fire: ['the Burning', 'the Ember-Eyed', 'Ashmaker'], ice: ['the Frozen', 'Rimeclaw', 'the Pale'], storm: ['Stormcaller', 'the Thundering', 'Skybreaker'], earth: ['the Mountain', 'Stonehide', 'the Unmoving'], '': ['the Terrible', 'the Cruel', 'Bonegnawer', 'the Hungry'] };
   const CAVEN = ['the Weeping Hollow', 'the Gloamdeep', 'the Rat King\'s Warren', 'the Whispering Pit', 'the Mirewell', 'the Black Grotto', 'the Bone Cellar'];
   function makeQuest() {
-    const d = S.revealed, w = [['slay', 3], ['cave', 2], ['fetch', 2], ['craft', 2], ['hunt', 2], ['survey', 1.4]], type = wpick(w), q = { type, giver: RULER(), start: S.revealed, have: 0 };
+    const d = S.revealed, w = [['slay', 3], ['cave', 2], ['fetch', 2], ['craft', 2], ['hunt', 2], ['survey', 1.4], ...(d >= 200 ? [['egg', 1.6]] : [])], type = wpick(w), q = { type, giver: RULER(), start: S.revealed, have: 0 };
     if (type === 'slay') { const av = MON.filter(m => m.d <= d + 30 && m.d >= Math.min(d - 60, 100)), base = d >= 140 && rnd() < .5 ? MON.find(m => m.n === 'Dragon') : pick(av.length ? av : MON.slice(3, 6)), el = pick(['', ...EL_ORDER]);
       q.base = base.n; q.el = el; q.name = pick(BEASTN) + ' ' + pick(EPI[el]); q.gap = ri(8, 16); q.at = d + q.gap;
       q.title = 'Slay ' + q.name; q.text = '"A ' + (el ? ELS[el].n.toLowerCase() + ' ' : '') + base.n.toLowerCase() + ' called ' + q.name + ' terrorises my lands. Slay the beast and bring me its head!"'; q.how = 'It will show itself somewhere ahead within the next ' + (q.at - d) + ' tiles you explore'; }
@@ -1248,14 +1290,16 @@
     else if (type === 'craft') { const ok = [['bridge', 1], ['bomb', 2], ['hpot', 3], ['torch', 3], ['rope', 3], ['pickaxe', 1], ['ckey', 1], ['smoke', 2]].filter(([id]) => { const r = RECIPES.find(x => x.id === id); return r && !recipeLock(r); }); const [id, n] = pick(ok.length ? ok : [['torch', 3]]);
       q.id = id; q.need = n; q.title = 'Craft ' + n + ' ' + ITEMS[id].name.toLowerCase(); q.text = '"My craftsmen have fallen ill. Make ' + n + ' ' + ITEMS[id].name.toLowerCase() + ' for the castle with your own hands."'; q.how = 'Craft them (' + recTxt(id) + ' each) and bring them here'; }
     else if (type === 'hunt') { const el = d >= 40 ? pick(EL_ORDER) : ''; q.el = el; q.need = el ? ri(4, 6) : ri(6, 9); q.title = 'Defeat ' + q.need + ' ' + (el ? ELS[el].n.toLowerCase() + ' ' : '') + 'monsters'; q.text = '"The roads are not safe. Thin out the ' + (el ? ELS[el].n.toLowerCase() + ' creatures' : 'monsters') + ' that prey on my people: defeat ' + q.need + ' of them."'; q.how = el ? 'Only monsters of the ' + ELS[el].n.toLowerCase() + ' element count' : 'Any monster counts'; }
+    else if (type === 'egg') { q.gap = ri(10, 20); q.at = d + q.gap; q.title = 'Bring a dragon egg'; q.text = '"Every king worth his crown keeps a dragon. I want an egg. Steal one from its nest and bring it to me, if you live."'; q.how = 'A dragon nest will appear somewhere ahead. Take the egg and bring it to any castle throne. Reach the throne before you fight the mother, and she will make peace'; }
     else { q.need = ri(35, 50); q.title = 'Survey ' + q.need + ' new tiles'; q.text = '"My maps end at the castle walls. Explore ' + q.need + ' new tiles and report what you find."'; q.how = 'Reveal new hexes anywhere in the world'; }
-    const big = type === 'slay' || type === 'cave';
-    q.gold = Math.round((big ? 90 : 55) + d * (big ? 1.6 : 1)); q.sp = big ? 1 : 0; q.gem = type === 'slay' ? 1 : 0; return q;
+    const big = type === 'slay' || type === 'cave' || type === 'egg';
+    q.gold = Math.round((big ? 90 : 55) + d * (big ? 1.6 : 1)); q.sp = big ? 1 : 0; q.gem = type === 'slay' || type === 'egg' ? 1 : 0; return q;
   }
   function questProg(q) {
     if (!q) return [0, 1, false];
     if (q.type === 'slay') { const h = countOf('trophy', true) > 0 ? 1 : 0; return [h, 1, !!h]; }
     if (q.type === 'cave') return [q.done ? 1 : 0, 1, !!q.done];
+    if (q.type === 'egg') { const h = eggCount() > 0 ? 1 : 0; return [h, 1, !!h]; }
     if (q.type === 'fetch' || q.type === 'craft') { const h = Math.min(q.need, countOf(q.id, true)); return [h, q.need, h >= q.need]; }
     if (q.type === 'hunt') return [Math.min(q.need, q.have), q.need, q.have >= q.need];
     const h = Math.min(q.need, S.revealed - q.start); return [h, q.need, h >= q.need];
@@ -1270,30 +1314,32 @@
   }
   function renderThrone(t) {
     const q = S.quest, ruler = t.ruler || (t.ruler = RULER());
-    let h = '<div style="font-size:44px;text-align:center">&#128081;</div><div style="text-align:center;font-size:16px;margin-bottom:6px"><b style="color:#ffd23a">' + (q ? q.giver : ruler) + '</b> of ' + (S.cave && S.cave.name || 'the realm') + '</div>';
+    let h = '';
     if (q) {
       const [hv, nd, done] = questProg(q);
       h += '<div class="rec" style="align-items:center;border-color:' + (done ? '#7dff8f' : '#ffd23a') + '"><span style="font-size:26px;width:40px;text-align:center">&#128220;</span><span class="grow"><b style="color:#ffe9a0">' + q.title + '</b><br><span style="font-size:13px;font-style:italic">' + q.text + '</span><br><span style="font-size:13px">' + q.how + '</span><br><span style="font-size:13px;color:' + (done ? '#7dff8f' : '#ffd23a') + '">' + (done ? 'Done! Claim your reward' : 'Progress: ' + hv + ' / ' + nd) + '</span></span></div>';
       h += '<div class="note" style="margin:4px 0 8px">Reward: ' + q.gold + ' gold, a piece of royal gear' + (q.sp ? ', +1 skill point' : '') + (q.gem ? ', and a space gem from the royal treasury' : '') + '</div>';
-      h += '<div style="display:flex;gap:8px;justify-content:center">' + (done ? '<button class="act hot" data-qt="claim" style="font-size:16px">Claim the reward</button>' : '') + '<button class="act off" data-qt="drop">Abandon quest<small>the crown will find another hero</small></button></div>';
+      h = say(done ? pick(['"You have done it? Then come, let me see!"', '"My champion returns! Show me what you bring."']) : pick(['"Well? The task I gave you is not yet done, I see."', '"You return empty handed. The realm still waits."'])) + h;
+      h += '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">' + (done ? '<button class="act hot" data-qt="claim" style="font-size:16px">Claim the reward</button>' : '') + '<button class="act off" data-qt="drop">Abandon quest<small>the crown will find another hero</small></button></div>';
     } else {
       const o = S.offer || (S.offer = makeQuest()); o.giver = ruler;
-      h += '<div class="note" style="font-style:italic;margin-bottom:8px;text-align:center">"Welcome, traveller. My kingdom has need of someone brave... or foolish. Perhaps you are both?"</div>';
+      h += say('"Welcome, traveller. My kingdom has need of someone brave... or foolish. Perhaps you are both?"');
       h += '<div class="rec" style="align-items:center"><span style="font-size:26px;width:40px;text-align:center">&#128220;</span><span class="grow"><b style="color:#ffe9a0">Royal quest: ' + o.title + '</b><br><span style="font-size:13px;font-style:italic">' + o.text + '</span><br><span style="font-size:13px">' + o.how + '</span><br><span style="font-size:13px;color:#ffd23a">Reward: ' + o.gold + ' gold, royal gear' + (o.sp ? ', +1 skill point' : '') + (o.gem ? ', a space gem' : '') + '</span></span><button class="act buy" data-qt="take">Accept<small>one quest at a time</small></button></div>';
     }
-    $('shopBox').innerHTML = '<h2 style="color:#ffd23a;letter-spacing:3px">THE THRONE ROOM</h2>' + h + '<div style="text-align:center;margin-top:10px"><button class="act" id="shClose">Bow and leave</button></div>';
+    talk({ name: q ? q.giver : ruler, cls: 'King', title: 'on the throne of ' + (S.cave && S.cave.name || 'the realm'), glow: '#ffd23a' }, h + tkBtns('<button class="act" data-tkx="1">Bow and leave</button>'), (e) => { const b = e.target.closest('[data-qt]'); if (!b) return; questAct(b.dataset.qt); if (TK && TK.npc.cls === 'King') renderThrone(t); });
   }
   function questAct(k) {
     const q = S.quest;
-    if (k === 'take' && !q && S.offer) { S.quest = S.offer; S.offer = null; S.quest.start = S.revealed; if (S.quest.type === 'slay') S.quest.at = S.revealed + (S.quest.gap || 10); if (S.quest.type === 'cave') addDue(['cave']); toast('Quest accepted: ' + S.quest.title); hudDirty = true; return; }
+    if (k === 'take' && !q && S.offer) { S.quest = S.offer; S.offer = null; S.quest.start = S.revealed; if (S.quest.type === 'slay' || S.quest.type === 'egg') S.quest.at = S.revealed + (S.quest.gap || 10); if (S.quest.type === 'cave') addDue(['cave']); toast('Quest accepted: ' + S.quest.title); hudDirty = true; return; }
     if (k === 'drop' && q) { S.quest = null; toast('The ruler sighs. "Very well. Perhaps another time."'); hudDirty = true; return; }
     if (k === 'claim' && q && questProg(q)[2]) {
+      let calm = false; if (q.type === 'egg') { takeItems('degg', 1); P.eggT = 0; calm = calmMom(); }
       if (q.type === 'slay') takeItems('trophy', 1); if (q.type === 'fetch' || q.type === 'craft') takeItems(q.id, q.need);
       P.gold += gm(q.gold); stats.gold += q.gold; P.sp += q.sp; const g = makeGear(S.revealed, 2); curTile().loot.push(g); stats.quests = (stats.quests || 0) + 1; S.quest = null; hudDirty = true;
       if (S.revealed >= 187 && !countOf('clasp', true) && rnd() < .3) curTile().loot.push({ kind: 'item', id: 'clasp' });
       if (S.revealed >= 69 && rnd() < .3) dropSetRecipe(curTile());
       if (q.gem) later(() => addGems(1, 'A gift from the royal treasury.'), 1200);
-      closeShop(); cheer('quest', 'Quest complete: ' + q.title + '!', ['"' + pick(['You have the thanks of the whole kingdom!', 'Songs will be sung of this day!', 'I knew you were the one the moment you walked in!', 'Kneel... and rise, Champion of the Realm!']) + '"', '+' + q.gold + ' gold', 'A piece of royal gear: ' + g.name + ' (it waits at your feet)', ...(q.sp ? ['+1 skill point'] : []), ...(q.gem ? ['A space gem from the royal treasury'] : [])], '&#128081;');
+      closeTalk(); cheer('quest', 'Quest complete: ' + q.title + '!', ['"' + pick(['You have the thanks of the whole kingdom!', 'Songs will be sung of this day!', 'I knew you were the one the moment you walked in!', 'Kneel... and rise, Champion of the Realm!']) + '"', '+' + q.gold + ' gold', 'A piece of royal gear: ' + g.name + ' (it waits at your feet)', ...(q.sp ? ['+1 skill point'] : []), ...(q.gem ? ['A space gem from the royal treasury'] : []), ...(q.type === 'egg' ? [calm ? 'The dragon mother senses her egg is safe in royal hands, and flies home in peace' : eggMom() ? 'You fought the dragon mother, so she will not forgive you. She still hunts you' : 'The egg is safe in the royal hatchery'] : [])], '&#128081;');
     }
   }
   // ---------- the crystal choir: repeat the song the crystals sing. The better you do, the bigger the blessing ----------
@@ -1434,7 +1480,7 @@
     if (S.cave) return caveReveal(q, r, quiet);
     if (mistCap()) { if (!quiet) toast('A dark mist blocks the way. Defeat ' + S.boss.m.name + ' to push further'); return null; }
     const t = genTile(q, r);
-    tiles.set(key(q, r), t); S.revealed++;
+    tiles.set(key(q, r), t); S.revealed++; eggTick();
     if (S.revealed % 100 === 0 && S.revealed / 100 > (S.miles || 0)) { S.miles = S.revealed / 100; if (S.miles <= 5) cheer('mile', S.revealed + ' tiles explored!', ['A milestone few adventurers ever reach', 'Gear can now be reforged, sharpened and plated up to +' + upCap()], '&#127942;'); }
     if (S.revealed === SEE_AT) { cheer('see', 'You can now make seeing stones!', ['Craft one from a crystal and a stone', 'Throw it up to ' + SEE_R + ' hexes away and the land around it is revealed'], '&#128065;'); toast('Seeing stones unlocked! Craft one (a crystal and a stone) and throw it to reveal hexes'); }
     if (S.revealed % 2 === 0) P.mp = Math.min(maxMP(), P.mp + 1 + sk('flow'));
@@ -1522,6 +1568,7 @@
     vault: () => ['An old door', ['It leads somewhere... but it is locked tight', 'It needs an <b>old key</b>: elites, cave guardians and bosses sometimes carry one', 'Whatever is down there has been waiting a long time'], '&#128274;'],
     cdoor: () => ['Crystal door', ['If you listen closely, something behind it is singing', 'Craft a <b>Crystal key</b> (' + recTxt('ckey') + ') and use it next to the door'], '&#128142;'],
     phone: () => ['Playing on a phone', ['<b>Tap</b> a glowing outline to reveal a hex, tap a tile to walk there', '<b>Tap</b> an item in your bag to see what you can do with it', '<b>Double tap</b> a bag item to hold it, so Store all leaves it in your bag', '<b>Long press</b> anything for more information (turn it on in the Menu)', '<b>Pinch</b> to zoom and drag to look around'], '&#128241;'],
+    dnest: () => ['A dragon nest!', ['The mother is out hunting, and her egg lies unguarded', 'Take it and she will come back and hunt you, wherever you go', 'Bring the egg to a king who asked for one before you fight her, and she flies home in peace', 'Or carry it 50 tiles and see what hatches. If you fall while holding it, the egg goes back to its nest'], '&#128009;'],
     bogstart: () => ['Poison bog', ['A narrow line of poison bog stretches out from here, sealed off on both sides', 'Every bog hex burns you, unless you carry an <b>Antidote</b>: one protects you for the whole crossing', 'Craft antidotes from ' + recTxt('antidote') + ', or buy them from an alchemist', 'At its heart: treasure, and a lever that cleanses the whole bog'], '&#9763;'],
     wastestart: () => ['Frozen waste', ['A line of frozen waste stretches out from here, sealed off on both sides', 'The cold bites every step, unless you carry a <b>torch</b>: it keeps you warm for the whole crossing', 'At its frozen heart: treasure, and a great brazier that thaws it for good'], '&#10052;'],
     lava: () => ['Lava vent', ['Standing next to it burns you every step', 'Cast <b>Frost</b> on it to harden it into obsidian', 'Gather the obsidian to temper your weapon: +2 attack each time, up to 3, even past the smith limit'], '&#127755;'],
@@ -1812,6 +1859,7 @@
     if (t.type === 'obsfield' && t.units > 0) A.push({ label: 'Gather obsidian', sub: t.units + ' left', hot: true, run() { if (bagUsed() >= P.bagCap) return toast('Your bag is full'); t.units--; P.bag.push('obsidian'); P.seen.obsidian = 1; if (!t.units) t.type = 'stone', t.units = 0; toast('You chip off a shard of obsidian'); hudDirty = true; } });
     { const n = DIRS.map(([a, b]) => tiles.get(key(t.q + a, t.r + b))).find(x => x && x.type === 'nest'); if (n) A.push({ label: 'Attack the monster nest', sub: 'its brood-mother defends it', hot: true, run() { const m = makeMonster(curD() + 10, { elite: true }); m.name = 'Nest Brood-mother'; m.nestK = key(n.q, n.r); m.maxHp = Math.round(m.maxHp * 1.3); m.hp = m.maxHp; placeMon(m, n.q, n.r); startBattle(m, 'map'); } }); }
     { const o = DIRS.map(([a, b]) => tiles.get(key(t.q + a, t.r + b))).find(x => x && x.type === 'obelisk'); if (o) A.push({ label: 'Touch the cursed obelisk', sub: 'a dark bargain: a curse and a gift', run() { touchObelisk(o); } }); }
+    if (t.type === 'dnest' && t.egg) A.push({ label: 'Take the dragon egg', sub: 'its mother will hunt you', hot: true, run() { takeEgg(t); } });
     if (t.type === 'bogend') A.push({ label: 'Pull the old lever', sub: 'cleanse the poison from the whole bog', hot: true, run() { finishPath(t); } });
     if (t.type === 'wasteend') A.push({ label: 'Light the great brazier', sub: 'thaw the frozen waste for good', hot: true, run() { finishPath(t); } });
     if (t.type === 'castle') A.push({ label: 'Enter ' + (t.tn || 'the castle'), sub: 'royal quests await in the throne room', hot: true, run() { enterRoom(t, 'castle'); } });
@@ -1822,7 +1870,10 @@
     if (t.type === 'town') A.push({ label: 'Enter ' + (S.caves && S.caves[key(t.q, t.r)] ? S.caves[key(t.q, t.r)].c.name : t.tn || 'the town'), sub: 'shops, a blacksmith and an enchanter · safe from monsters', hot: true, run() { enterTown(t); } });
     if (t.type === 'towngate' && S.cave && S.cave.town) A.push({ label: 'Leave ' + S.cave.name, sub: S.cave.used ? 'the archway will close forever' : S.cave.room ? 'it stays open for your return' : 'the town stays here for your return', hot: true, run() { exitCave(); } });
     if (TOWNB[t.type] && t.type !== 'smith') A.push({ label: 'Visit the ' + TOWNB[t.type].n.toLowerCase(), sub: TOWNB[t.type].tip.replace(/^[^:]+: /, ''), hot: true, run() { openShop(); } });
-    if (t.type === 'merchant') A.push({ label: 'Open shop', sub: t.stock.length + ' for sale · sell your spare items', hot: true, run() { openShop(); } });
+    if (t.type === 'merchant') A.push({ label: t.town ? 'Open shop' : 'Talk to the merchant', sub: t.stock.length + ' for sale · sell your spare items', hot: true, run() { if (t.town) return openShop();
+      talk({ name: t.mname || (t.mname = pick(['Old Tobble', 'Mirra Quickhands', 'Fenwick the Wanderer', 'Gus of the Long Road', 'Silka'])), cls: 'Merchant', title: 'travelling merchant', glow: '#d89a3a' },
+        say(pick(['"Ah, a customer! Out here, of all places. Come, come, see what the road has given me."', '"Finest goods this side of nowhere. Gold only, no credit, no refunds!"', '"I sell, I buy, I teach a spell or two. What will it be, friend?"'])) + tkBtns('<button class="act hot" data-mt="1">Trade<small>see the wares</small></button><button class="act" data-tkx="1">Leave</button>'),
+        (e) => { if (e.target.closest('[data-mt]')) { closeTalk(); openShop(); } }); } });
     const gearL = t.loot.filter(x => x.kind === 'gear'), gearN = gearL.length, gp = (g) => { const cur = g.slot === 'ring' ? (gpower(P.eq.ring1) <= gpower(P.eq.ring2) ? P.eq.ring1 : P.eq.ring2) : P.eq[g.slot]; return gpower(g) - gpower(cur); };
     const bestG = gearN ? gearL.reduce((a, b) => gp(b) > gp(a) ? b : a) : null;
     const browse = gearN > 1 && !TEST;
@@ -1847,7 +1898,7 @@
 
   // ---------- puzzle helpers ----------
   // animals that can follow you: they must match to merge into one stronger animal, and they need feeding
-  const ANIMALS = { bear: { c: ['#8a5a2a', '#5a3a1a'], s: 'bear', sc: 1, hp: 1, atk: 1 }, wolf: { c: ['#8a929a', '#4a5058'], s: 'beast', sc: 1, hp: .9, atk: 1.25 }, fox: { c: ['#d8782a', '#8a4a1a'], s: 'beast', sc: .8, hp: .8, atk: 1.1 } };
+  const ANIMALS = { dragon: { c: ['#3ab87a', '#1a6a4a'], s: 'dragon', sc: .75, hp: 1.25, atk: 1.4 }, bear: { c: ['#8a5a2a', '#5a3a1a'], s: 'bear', sc: 1, hp: 1, atk: 1 }, wolf: { c: ['#8a929a', '#4a5058'], s: 'beast', sc: 1, hp: .9, atk: 1.25 }, fox: { c: ['#d8782a', '#8a4a1a'], s: 'beast', sc: .8, hp: .8, atk: 1.1 } };
   const TIERS = ['', 'Great ', 'Mighty '];
   const animalOf = (t) => (t && t.animal) || 'bear';
   const petKind = () => (pet && pet.kind) || 'bear';
@@ -2416,6 +2467,7 @@
     if (m.boss) how = how || 'boss';
     guy.target = null; guy.pending = null; bagSel = null;
     if (stashOpen) closeStash(); if (craftOpen) closeCraft();
+    if (m.dnest) m.fought = true;
     B = { m, turn: 'player', menu: 'main', frozen: 0, charging: false, defend: false, log: [], hitM: -9, hitP: -9, result: null, fx: [], lunge: null, spell: null, boom: -9, t0: gt,
           tile: tiles.get(key(m.q, m.r)), hard: 0, poison: 0 };
     blog(m.boss ? 'BOSS BATTLE: ' + m.name + '!' : how === 'ambush' ? m.name + ' attacks!' : 'You face ' + m.name + '.');
@@ -2587,7 +2639,7 @@
     if (res === 'dead') die(m);
   }
   function die(m) {
-    S.deaths++;
+    S.deaths++; if (eggCount() && eggHome()) later(() => toast('The dragon egg slips from your grasp... and is carried back to its nest'), 2600);
     let t = curTile(), inCave = !!S.cave;
     if (inCave) { const ent = S.cave.entrance; exitCave(true, true); t = tiles.get(key(ent.q, ent.r)); }
     const ci = P.bag.indexOf('clasp'), saved = ci >= 0;
@@ -2726,7 +2778,7 @@
     const pt = curTile();
     for (const m of [...mons.values()]) {
       // every ordinary monster you have discovered eventually catches your scent and starts hunting you
-      if (!m.roam && !S.cave && !m.boss && !m.warden && !m.mist && !m.guardian && m.base !== MIMIC) {
+      if (!m.roam && !S.cave && !m.boss && !m.warden && !m.dnest && !m.mist && !m.guardian && m.base !== MIMIC) {
         if (m.hunt === undefined) m.hunt = gt + 90 + rnd() * 60;
         else if (gt >= m.hunt) {
           if (hd(m.q - guy.q, m.r - guy.r) <= 12) { m.roam = true; m.hunted = true; m.cool = 0; if (gt - lastScent > 20) { lastScent = gt; toast(m.name + ' has picked up your trail and is hunting you!'); } }
@@ -2735,7 +2787,9 @@
       }
       if (!m.roam || gt < m.cool) continue;
       for (let step = 0; step < 1; step++) {   // one tile per player step, hurt or not
-        const dist = hd(m.q - guy.q, m.r - guy.r); if (dist > (m.hunted ? 18 : 5)) break;
+        let dist = hd(m.q - guy.q, m.r - guy.r);
+        if (m.eggHunt) { if (!eggCount()) { m.eggHunt = false; } else if (dist > 9) { const sp = farSpot(4, 6); if (sp) { mons.delete(key(m.q, m.r)); placeMon(m, sp.q, sp.r); dist = hd(m.q - guy.q, m.r - guy.r); if (gt - lastScent > 12) { lastScent = gt; toast(m.name + ' swoops down out of the sky. She wants her egg back!'); } } } }
+        if (dist > (m.hunted ? 18 : 5)) break;
         if (dist <= 1) { if (pt.type !== 'shrine' && !guy.mv && !stashOpen && !craftOpen && !springOpen) { toast(m.name + ' hunts you down!'); startBattle(m, 'ambush'); return; } break; }
         let bq = null, bd = dist;
         for (const [dq, dr] of DIRS) {
@@ -2944,7 +2998,7 @@
       case 'lava': case 'obsfield': return 'burnt';
       case 'bog': case 'bogstart': case 'bogend': case 'bogdone': return 'bog';
       case 'waste': case 'wastestart': case 'wasteend': case 'wastedone': return 'ice';
-      case 'nest': case 'nestdone': case 'obelisk': case 'obeliskdone': return 'stone';
+      case 'dnest': case 'nest': case 'nestdone': case 'obelisk': case 'obeliskdone': return 'stone';
       case 'hall': case 'hallg': case 'throne': return 'marble';
       case 'castle': return 'grass';
       case 'xfloor': case 'choir': case 'choirdone': case 'cdooropen': return 'crys';
@@ -3277,6 +3331,10 @@
       case 'boulder': ob('boulder', 34, 28, 17, 25, fBoulder, cx, cy + 3); break;
       case 'lava': { for (let i = 0; i < 3; i++) { const a = gt * 1.6 + i * 2.1, r = 6 + i * 3; ell(cx + Math.cos(a) * 2, cy + 2, 16 - i * 4, 7 - i * 1.6, ['#5a1408', '#d8401a', '#ffb02e'][i]); } glow(cx, cy - 4, 30, '#ff6a1a', .6 + .15 * Math.sin(gt * 3)); for (let i = 0; i < 3; i++) { const p = (gt * .7 + i / 3) % 1; px(cx - 8 + i * 8, cy - 4 - p * 26, 2, 2, p < .5 ? '#ffe14a' : '#ff6a1a'); } } break;
       case 'obsfield': ob('stone' + Math.max(1, t.units), 34, 22, 17, 17, fStones(Math.max(1, t.units), ['#140e1e', '#2a2038', '#4a3a6a', '#8a6ac8'], '#c8a8ff'), cx - 4, cy + 3); break;
+      case 'dnest': { ell(cx, cy + 2, 19, 8, '#3a2a18'); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.28; line(cx + Math.cos(a) * 15, cy + 1 + Math.sin(a) * 6, cx + Math.cos(a + .9) * 11, cy + Math.sin(a + .9) * 4, i % 2 ? '#8a6a3a' : '#5a4224'); } ell(cx, cy, 11, 4, '#2a1e10');
+        for (let i = 0; i < 3; i++) ell(cx - 12 + i * 11, cy + 5 - (i % 2) * 9, 2, 1.5, '#e8e0d0');
+        if (t.egg) { const w = Math.sin(gt * 2.4) * .6; ell(cx + w, cy - 5, 5, 7, '#3a9a6a'); ell(cx - 1.5 + w, cy - 8, 1.6, 2.2, '#8af0b8'); px(cx + 1, cy - 3, 1, 1, '#1a4a3a'); px(cx - 2, cy - 1, 1, 1, '#1a4a3a'); glow(cx, cy - 5, 20, '#7aff9a', .25 + .1 * Math.sin(gt * 3)); }
+        tlabels.push([t.egg ? 'Dragon nest' : 'Empty dragon nest', cx, cy + 12, '#ffb08a', .65]); } break;
       case 'nest': { ell(cx, cy + 2, 18, 8, '#2a1424'); ell(cx, cy, 14, 6, '#5a2a4a'); for (let i = 0; i < 4; i++) { const a = i * 1.6 + gt * .4; ell(cx + Math.cos(a) * 9, cy - 2 + Math.sin(a) * 3, 4, 3, '#c8b890'); } glow(cx, cy - 4, 24, '#b040a0', .35 + .15 * Math.sin(gt * 2.5));  } break;
       case 'nestdone': ell(cx, cy + 2, 16, 7, '#2a2024'); break;
       case 'bog': case 'bogstart': { for (let i = 0; i < 4; i++) { const p = (gt * .5 + i * .27 + hash(t.q * 3 + t.r + i)) % 1, x = cx - 14 + hash(i + t.q) * 28, y = cy - 4 + hash(i * 7 + t.r) * 9; ell(x, y, 2 + p * 3, 1 + p * 1.4, p > .85 ? '#c8ff9a' : '#7aa83a'); } glow(cx, cy, 26, '#7aff3a', .18 + .06 * Math.sin(gt * 2)); if (ty === 'bogstart') tlabels.push(['Poison bog', cx, cy + 12, '#c8ff9a', .65]); } break;
@@ -4193,7 +4251,7 @@
     cliffup: 'Clifftop lookout', lake: 'Deep lake: needs a raft', lakeraft: 'Your raft on the lake', cdoor: 'Crystal door: needs a crystal key', rubble: 'Rubble', lakeice: 'Frozen lake: safe to walk on', cfloor: 'Cave floor', stalag: 'Stalagmites', shrooms: 'Glowcap mushrooms: food', pool: 'Underground pool: water and blind fish', bones: 'Remains of a lost explorer', bonesdone: 'Searched remains',
     gemvein: 'SPACE GEM vein! A pickaxe makes mining it safe', den: 'Guardian den', dendone: 'The guardian\'s empty den', caveexit: 'Rope back to the surface', cavedone: 'A collapsed cave', cavelit: 'Lit cave entrance: step on it to go inside',
     lair: 'Boss lair', lairdone: 'A conquered lair', sigil: 'Sigil stone', brazier: 'Boss brazier: light it with a torch or wood + flint' };
-  Object.assign(TIPS, { bog: 'Poison bog: each step hurts unless an antidote protects you (one lasts the whole crossing)', bogstart: 'The edge of a poison bog. A line of bog hexes leads to a hidden heart', bogend: 'The heart of the bog: treasure, and a lever to cleanse the poison', bogdone: 'A cleansed bog', waste: 'Frozen waste: the cold hurts unless a lit torch keeps you warm (one lasts the whole crossing)', wastestart: 'The edge of a frozen waste. A line of icy hexes leads to its frozen heart', wasteend: 'The frozen heart: treasure, and a great brazier to thaw the waste', wastedone: 'A thawed waste', lava: 'Lava vent: scorches you when you stand next to it. Freeze it with Frost to make obsidian', obsfield: 'Hardened obsidian: gather it to temper your weapon', nest: 'Monster nest: spawns a monster every 10 steps while you are near. Bomb it, or stand next to it and attack', nestdone: 'A destroyed monster nest', obelisk: 'Cursed obelisk: touch it for a curse and a gift', obeliskdone: 'The obelisk is dark now', castle: 'A castle: royal quests await in the throne room', hall: 'Castle hall', hallg: 'Castle hall', throne: 'The throne: speak with the ruler', vaultopen: 'An open vault door: stairs lead down to a hidden room', cdooropen: 'A crystal archway: a singing chamber lies beyond', choir: 'Singing crystals: sing their song for a blessing', choirdone: 'The crystals have gone quiet', vfloor: 'Old flagstones', xfloor: 'Crystal floor',
+  Object.assign(TIPS, { dnest: 'Dragon nest: take the egg and its mother will hunt you down', bog: 'Poison bog: each step hurts unless an antidote protects you (one lasts the whole crossing)', bogstart: 'The edge of a poison bog. A line of bog hexes leads to a hidden heart', bogend: 'The heart of the bog: treasure, and a lever to cleanse the poison', bogdone: 'A cleansed bog', waste: 'Frozen waste: the cold hurts unless a lit torch keeps you warm (one lasts the whole crossing)', wastestart: 'The edge of a frozen waste. A line of icy hexes leads to its frozen heart', wasteend: 'The frozen heart: treasure, and a great brazier to thaw the waste', wastedone: 'A thawed waste', lava: 'Lava vent: scorches you when you stand next to it. Freeze it with Frost to make obsidian', obsfield: 'Hardened obsidian: gather it to temper your weapon', nest: 'Monster nest: spawns a monster every 10 steps while you are near. Bomb it, or stand next to it and attack', nestdone: 'A destroyed monster nest', obelisk: 'Cursed obelisk: touch it for a curse and a gift', obeliskdone: 'The obelisk is dark now', castle: 'A castle: royal quests await in the throne room', hall: 'Castle hall', hallg: 'Castle hall', throne: 'The throne: speak with the ruler', vaultopen: 'An open vault door: stairs lead down to a hidden room', cdooropen: 'A crystal archway: a singing chamber lies beyond', choir: 'Singing crystals: sing their song for a blessing', choirdone: 'The crystals have gone quiet', vfloor: 'Old flagstones', xfloor: 'Crystal floor',
     town: 'A town: step inside to shop, reforge, enchant and have your fortune told. Safe from monsters', towngate: 'Town gate: leave the town', road: 'Town street' }); for (const k in TOWNB) if (k !== 'smith') TIPS[k] = TOWNB[k].tip;
   let lastTip = '';
   Object.assign(TIPS, { hireling: 'Traveller for hire: fights beside you for wages', smith: 'Blacksmith: spend gold to reforge your gear' });
@@ -4357,7 +4415,7 @@
     updT += dt; if (updT > 150) { updT = 0; checkUpdate(); }
     if ((miniT += dt) > .4) { miniT = 0; drawMini(); }
     if (PERF) perfTick(dt);
-    if (B) drawBattle();
+    if (B) drawBattle(); else if (TK) drawTalk();
     requestAnimationFrame(frame);
   }
 
@@ -4369,6 +4427,41 @@
     gr.addColorStop(0, 'rgba(' + cr + ',' + cg + ',' + cb + ',' + clamp(a, 0, 1).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(' + cr + ',' + cg + ',' + cb + ',0)');
     G.save(); G.globalCompositeOperation = 'lighter'; G.fillStyle = gr; G.fillRect(x - r, y - r, r * 2, r * 2); G.restore(); }
   function bdot(x, y, r, col, a) { G.globalAlpha = a === undefined ? 1 : a; G.fillStyle = col; G.beginPath(); G.arc(x, y, r, 0, 7); G.fill(); G.globalAlpha = 1; }
+  // ---------- talking: the battle stage, with no fighting. You on the left, whoever you are talking to on the right ----------
+  let TK = null; const tcv = $('tc'), tctx = tcv.getContext('2d');
+  function talk(npc, body, onClick) {
+    if (TEST) return; TK = { npc, onClick, t0: gt }; springOpen = true; $('talk').style.display = 'flex';
+    $('tName').textContent = npc.name; $('tTitle').innerHTML = npc.title || ''; $('tBody').innerHTML = body;
+  }
+  function closeTalk() { if (!TK) return; TK = null; springOpen = false; $('talk').style.display = 'none'; hudDirty = true; }
+  if (!TEST) $('tBody').onclick = (e) => { if (e.target.closest('[data-tkx]')) return closeTalk(); if (TK && TK.onClick) TK.onClick(e); };
+  const say = (txt) => '<div class="say">' + txt + '</div>';
+  const tkBtns = (h) => '<div class="tbtns">' + h + '</div>';
+  function drawTalk() {
+    const prev = G; G = tctx; const BW = 160, BH = 84;
+    const dw = Math.max(160, Math.round((tcv.clientWidth || 320) * dpr)); if (tcv.width !== dw) { tcv.width = dw; tcv.height = Math.round(dw * BH / BW); }
+    const k = tcv.width / BW; G.setTransform(k, 0, 0, k, 0, 0); G.imageSmoothingEnabled = false;
+    try {
+      const sky = G.createLinearGradient(0, 0, 0, BH); sky.addColorStop(0, '#04030c'); sky.addColorStop(1, '#160c2a'); G.fillStyle = sky; G.fillRect(0, 0, BW, BH);
+      if (nebula) { G.globalAlpha = .9; drawHi(nebula, -30, -20, nebula.uw * .55, nebula.uh * .55); G.globalAlpha = 1; }
+      for (let i = 0; i < 50; i++) { const tw = .5 + .5 * Math.sin(gt * (1 + hash(i) * 2) + i); bdot(hash(i * 3.1) * BW, hash(i * 7.7) * BH * .75, hash(i) < .1 ? .45 : .25, '#e8f0ff', .3 + .6 * tw); }
+      const tl = curTile(), pk = tl ? palKey(tl) : 'grass', tex = texNow('BT|' + pk, (mm) => lpTile(pk, 1, 0, mm), bM);
+      const plat = (x, y) => drawHi(tex, x - LTOX / LK, y - LTOY / LK, tex.width / tex.m, tex.height / tex.m);
+      const hx0 = 42, hy0 = 64, nx0 = 118, ny0 = 62, bobH = Math.sin(gt * 1.4) * 1.2, bobN = Math.sin(gt * 1.4 + 1.7) * 1.2, n = TK.npc;
+      bglow(nx0, ny0 + 6, 60, n.glow || '#7a5a10', .3); bglow(hx0, hy0 + 6, 55, '#1a6a6a', .28);
+      plat(nx0, ny0 + bobN); plat(hx0, hy0 + bobH);
+      const nc = texNow('HUB|' + n.cls, (m) => { const s2 = humanSpec(n.cls, 0); s2.f = 1.15; return lpRender(s2, m); }, bM), ny = ny0 + bobN + 2;
+      softShadow(nx0, ny, 9, .55); lpFeet(nc, nx0, ny, true, 1, 1 + Math.sin(gt * 2.2) * .012);
+      if (n.cls === 'King') { G.save(); G.translate(nx0, ny - nc.uh - 3); G.fillStyle = '#ffd23a'; G.strokeStyle = '#3a1a06'; G.lineWidth = .6; G.beginPath(); G.moveTo(-6, 2); G.lineTo(-6, -3); G.lineTo(-3, 0); G.lineTo(0, -4); G.lineTo(3, 0); G.lineTo(6, -3); G.lineTo(6, 2); G.closePath(); G.fill(); G.stroke(); G.restore(); }
+      if (n.cls === 'Seer') { const cb = ny - 14; bglow(nx0 - 14, cb, 14, '#c86aff', .5 + .2 * Math.sin(gt * 3)); bdot(nx0 - 14, cb, 3.2, '#e8b8ff'); bdot(nx0 - 15, cb - 1, 1, '#ffffff'); }
+      if (pet) try { const pb = bearLP(1.1 * (1 + .22 * ((pet.lvl || 1) - 1)), true, petKind()); softShadow(20, hy0 + bobH + 5, 9, .5); lpFeet(pb, 20, hy0 + bobH + 5, true); } catch (er) {}
+      const hc = heroLP(0, 1.15), hy = hy0 + bobH + 2; softShadow(hx0, hy, 9, .55); lpFeet(hc, hx0, hy, false, 1, 1 + Math.sin(gt * 3) * .01);
+      // a speech bubble that pops in over whoever is talking
+      const bp = Math.min(1, (gt - TK.t0) * 4), bx = nx0 - 6, by = ny - nc.uh - 12; if (bp > 0) { G.globalAlpha = bp; G.fillStyle = '#ffffff'; G.beginPath(); G.ellipse(bx, by, 9, 5.5, 0, 0, 7); G.fill(); G.beginPath(); G.moveTo(bx + 1, by + 4); G.lineTo(bx + 5, by + 9); G.lineTo(bx + 5, by + 3); G.fill();
+        for (let i = 0; i < 3; i++) bdot(bx - 4 + i * 4, by, .9, '#2a2a40', .4 + .6 * (Math.floor(gt * 3) % 3 === i)); G.globalAlpha = 1; }
+    } catch (er) { drawErr(er); }
+    G = prev;
+  }
   function drawBattle() {
     const prev = G; G = bctx; const BW = 160, BH = 84;
     const dw = Math.max(160, Math.round((bcv.clientWidth || 320) * dpr));
@@ -5597,7 +5690,7 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
   const SELLV = { berries: 2, meat: 3, fish: 4, cooked: 6, water: 2, wood: 2, stone: 2, vine: 2, flint: 3, iron: 6, crystal: 14, beacon: 60, hide: 8, hpot: 18, mpot: 18, bomb: 14, crbomb: 40, frost: 20, smoke: 16, stew: 16, torch: 7, rope: 6, pickaxe: 24, ladder: 12, raft: 18, ckey: 40, pack: 40, bridge: 10, key: 60 };
   const sellPrice = (e) => { const t = curTile(), f = t && t.type === 'fence' ? 1.5 : 1; return Math.round((typeof e === 'string' ? (SELLV[e] || 3) : 6 + Math.round(gpower(e) * 3.5)) * f); };
   const shopTile = () => { const t = curTile(); return t && SHOPK[t.type] ? t : null; };
-  function openShop() { if (TEST || B || S.state !== 'play' || !shopTile()) return; shopOpen = true; shopArm = null; $('shop').style.display = 'flex'; renderShop(); }
+  function openShop() { if (TEST || B || S.state !== 'play' || !shopTile()) return; { const st = shopTile(); if (st.type === 'throne') return renderThrone(st); if (st.type === 'fortune') return renderFortune(); } shopOpen = true; shopArm = null; $('shop').style.display = 'flex'; renderShop(); }
   function closeShop() { shopOpen = false; $('shop').style.display = 'none'; hudDirty = true; }
   function renderShop() {
     if (TEST || !shopOpen) return; const t = shopTile(); if (!t) return closeShop();
@@ -5689,13 +5782,13 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
   }
   function renderFortune() {
     const lv = UNLOCKS.filter(u => S.gems >= u[1]).length, f = S.fort, open = fortuneDone(f), gb = gemBal();
-    let h = '<div style="font-size:46px;text-align:center">&#128302;</div>';
+    let h = '';
     h += '<div style="font-size:16px;margin:4px 0 10px;text-align:center">Space gems to spend: <b style="color:#e07aff">' + gb + '</b> &middot; Enlightenment: <b style="color:#ffd23a">' + (lv ? 'level ' + lv : 'not yet') + '</b> &middot; Tiles: <b>' + S.revealed + '</b></div>';
     if (f && !open) {
-      h += '<div class="note" style="font-style:italic;text-align:center;margin-bottom:8px">' + pick(['"I already told you, didn\'t I? Go and make it come true."', '"The crystal is cloudy until my last words come to pass."', '"Come back when the fortune I gave you has happened. And bring another gem."']) + '</div>';
+      h += say(pick(['"I already told you, didn\'t I? Go and make it come true."', '"The crystal is cloudy until my last words come to pass."', '"Come back when the fortune I gave you has happened. And bring another gem."']));
       h += '<div class="rec" style="align-items:center;border-color:#e07aff"><span style="font-size:26px;width:40px;text-align:center">&#10024;</span><span class="grow"><b style="color:#e8a0ff">Your fortune: ' + f.n + '</b><br><span style="font-size:13px">' + f.d + '</span><br><span style="font-size:13px;color:#ffd23a">' + (f.kind === 'enl' ? (f.at - S.gems) + ' more space gem' + (f.at - S.gems === 1 ? '' : 's') + ' to find' : (f.at - S.revealed) + ' more tile' + (f.at - S.revealed === 1 ? '' : 's') + ' to explore') + '</span></span></div>';
     } else {
-      h += '<div class="note" style="font-style:italic;text-align:center;margin-bottom:8px">' + (gb ? pick(['"A space gem... I can smell it on you. Give it here, and I will tell you one thing."', '"Ooh, shiny. One gem, one glimpse of what is to come. Choose wisely."', '"The crystal hungers, traveller. Feed it a space gem."']) : pick(['"No gem? Then no fortune. I only take space gems. Only space gems."', '"Come back when you have a space gem to spare. My hands... they shake without them."'])) + '</div>';
+      h += say(gb ? pick(['"A space gem... I can smell it on you. Give it here, and I will tell you one thing."', '"Ooh, shiny. One gem, one glimpse of what is to come. Choose wisely."', '"The crystal hungers, traveller. Feed it a space gem."']) : pick(['"No gem? Then no fortune. I only take space gems. Only space gems."', '"Come back when you have a space gem to spare. My hands... they shake without them."']));
       if (f) h += '<div class="note" style="text-align:center;margin-bottom:8px;color:#7dff8f">Your last fortune came true: ' + f.n + '</div>';
       const nu = UNLOCKS.find(u => S.gems < u[1]), nm = tileMilestones().find(x => x.at > S.revealed);
       h += '<div class="rec" style="align-items:center"><span style="font-size:26px;width:40px;text-align:center">&#128302;</span><span class="grow"><b>Your next enlightenment</b><br><span style="font-size:13px">' + (nu ? 'What power awaits when you have found more space gems' : 'You are fully enlightened') + '</span></span><button class="act buy' + (!nu || !gb ? ' off' : '') + '" data-ft="enl">1 space gem<small>' + (!nu ? 'nothing left' : gb ? 'tell me' : 'no gems') + '</small></button></div>';
@@ -5704,7 +5797,7 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
     }
     if (lv) h += '<div class="sec" style="margin-top:8px"><span>YOUR ENLIGHTENMENT</span><span>' + lv + ' / ' + UNLOCKS.length + '</span></div>' + UNLOCKS.slice(0, lv).map((u, i) => '<div style="font-size:13px;margin:2px 0">&#10004; <b style="color:#7dff8f">Level ' + (i + 1) + ': ' + u[2].toLowerCase().replace(/\b\w/g, c => c.toUpperCase()) + '</b> &middot; ' + u[3] + '</div>').join('');
     h += '<div class="note" style="margin-top:8px">Space gems come from gem veins in caves, cave guardians and bosses.</div>';
-    $('shopBox').innerHTML = '<h2 style="color:#e8a0ff;letter-spacing:3px">FORTUNE TELLER</h2>' + h + '<div style="text-align:center;margin-top:10px"><button class="act" id="shClose">Leave</button></div>';
+    talk({ name: 'The fortune teller', cls: 'Seer', title: 'reads the future for a space gem', glow: '#b040ff' }, h + tkBtns('<button class="act" data-tkx="1">Leave</button>'), (e) => { const b = e.target.closest('[data-ft]'); if (!b || b.classList.contains('off')) return; tellFortune(b.dataset.ft); if (TK) renderFortune(); });
   }
   function renderEnchanter(t, row, em) {
     const g = P.eq.weapon; let h = '';
@@ -5792,8 +5885,8 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
     if (renew) { const merit = hireScore() - h.score0;
       if (merit > 0) { rate = Math.max(h.rate + 1, Math.round(h.rate * (1 + .1 * Math.min(merit, 5)))); why = h.name + ' stood by you through ' + merit + ' big moment' + (merit > 1 ? 's' : '') + ' and has earned a raise: ' + rate + ' gold per tile (was ' + h.rate + ').'; }
       else { rate = Math.max(1, Math.round(h.rate * .85)); why = 'A quiet stretch with no bosses or big finds, so ' + h.name + ' will take less: ' + rate + ' gold per tile (was ' + h.rate + ').'; } }
-    springOpen = true; const box = $('hireBox'); $('hireAsk').style.display = 'flex';
-    let html = '<h2 style="color:#ffd23a">' + (renew ? 'WAGES DUE' : 'HIRE ' + h.name.toUpperCase()) + '</h2><div style="font-size:15px"><b>' + h.name + '</b> · ' + h.cls + '</div>' +
+    const box = { set innerHTML(v) { talk({ name: h.name, cls: h.cls, title: renew ? 'wants a word about wages' : h.cls.toLowerCase() + ', looking for work', glow: '#3a8aff' }, v, (e) => { if (hireHandle) hireHandle(e); }); } };
+    let html = say(renew ? '"Our deal has run its course, boss. Want me to keep going?"' : pick(['"Need a sword arm? I work hard, and I work for gold."', '"The road is dangerous alone. Pay me and I will watch your back."', '"I have seen worse than whatever is out there. For the right price, I am yours."'])) +
       '<div class="note" style="margin:6px 0">HP ' + h.max + ' · Attack ' + h.atk + ' · Defense ' + h.def + '<br>' + (renew ? why : 'Fights beside you in battle and takes some hits. Wages are paid up front for the tiles you agree to walk; ask again when they run out.') + '</div>' +
       '<div class="note" style="margin:0 0 6px">You have <b style="color:#ffd23a">' + P.gold + '</b> gold. Rate: <b>' + rate + '</b> gold per tile.</div>';
     HIRE_PLANS.forEach((p, i) => { const tot = planTotal(rate, p), per = (tot / p[0]).toFixed(1).replace(/\.0$/, ''), off = P.gold < tot && 'Need ' + tot + ' gold';
@@ -5801,7 +5894,7 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
     html += '<div style="margin-top:8px"><button class="act" id="hireNo">' + (renew ? 'Let them go' : 'Not now') + '</button></div>';
     box.innerHTML = html;
     hireHandle = (e) => {
-      const done = () => { springOpen = false; $('hireAsk').style.display = 'none'; hudDirty = true; };
+      const done = () => closeTalk();
       if (e.target.closest('#hireNo')) { done(); if (renew) { toast(h.name + ' thanks you and goes on their way'); P.hire = null; } return; }
       const b = e.target.closest('[data-hp]'); if (!b || b.classList.contains('off')) return; const p = HIRE_PLANS[+b.dataset.hp], tot = planTotal(rate, p); if (P.gold < tot) return;
       P.gold -= tot; stats.wages = (stats.wages || 0) + tot;
@@ -5815,7 +5908,7 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
   let hirePos = null;
   // hired hands reuse the hero's low-poly model with their own colours
   function humanSpec(cls, fr) {
-    const C = cls === 'King' ? { tun: '#6a2a9a', cap: '#ffd23a', leg: '#3a2048', cloak: '#b8282e' } : cls === 'Shieldbearer' ? { tun: '#3a5ab8', cap: '#a8b2c8', leg: '#2a3048', cloak: '#2a4486' } : cls === 'Scout' ? { tun: '#3a8a4a', cap: '#2e6a3a', leg: '#5a4a30', cloak: '#2a5a34' } : { tun: '#b8382e', cap: '#6a2a24', leg: '#3a3048', cloak: '#7a2a24' };
+    const C = cls === 'Seer' ? { tun: '#5a2a8a', cap: '#2a1a4a', leg: '#3a2050', cloak: '#8a3ab8' } : cls === 'Merchant' ? { tun: '#b8862a', cap: '#7a4a1a', leg: '#4a3a2a', cloak: '#6a3a18' } : cls === 'King' ? { tun: '#6a2a9a', cap: '#ffd23a', leg: '#3a2048', cloak: '#b8282e' } : cls === 'Shieldbearer' ? { tun: '#3a5ab8', cap: '#a8b2c8', leg: '#2a3048', cloak: '#2a4486' } : cls === 'Scout' ? { tun: '#3a8a4a', cap: '#2e6a3a', leg: '#5a4a30', cloak: '#2a5a34' } : { tun: '#b8382e', cap: '#6a2a24', leg: '#3a3048', cloak: '#7a2a24' };
     const s = heroSpec({ helmet: { col: C.cap }, chest: { col: C.tun }, legs: { col: C.leg }, boots: { col: '#5a321c' }, weapon: { col: cls === 'Scout' ? '#b8a888' : '#d8dcec' }, shield: cls === 'Shieldbearer' ? { col: '#8aa8ff' } : null }, fr);
     s.prims[0].c = C.cloak; return s;
   }
@@ -5903,7 +5996,7 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
   const OBS_BONUS = [[2, '+3 defense'], [3, '+15 max health'], [5, 'FULL SET: +5 attack, lava cannot burn you, and fire monsters deal 30% less damage']];
   const setCount = () => Object.values(P.eq).filter(g => g && g.set === 'obsidian').length;
   const setDef = () => setCount() >= 2 ? 3 : 0, setHp = () => setCount() >= 3 ? 15 : 0, setAtk = () => setCount() >= 5 ? 5 : 0, fullObs = () => setCount() >= 5;
-  function dropSetRecipe(t) { if (OBS_SET.every(sl => (P.recipes || {})[sl])) return; t.loot.push({ kind: 'item', id: 'setrec' }); blog('A smith\'s diagram for the Obsidian Set!'); }
+  function dropSetRecipe(t) { if (OBS_SET.every(sl => (P.recipes || {})[sl])) return; t.loot.push({ kind: 'item', id: 'setrec' }); if (B) blog('A smith\'s diagram for the Obsidian Set!'); else toast('A smith\'s diagram for the Obsidian Set!'); }
   function forgeCost(sl) { return { obs: sl === 'chest' ? 2 : 1, iron: 2, gold: 80 + Math.floor(S.revealed / 2) }; }
   function forgeSet(sl) {
     const c = forgeCost(sl); if (countOf('obsidian', true) < c.obs || countOf('iron', true) < c.iron || P.gold < c.gold) return toast('You need ' + c.obs + ' obsidian, ' + c.iron + ' iron ore and ' + c.gold + ' gold');
