@@ -344,6 +344,9 @@
     crystal: { name: 'Crystal shard', d: 'Absorb for magic, or craft a crystal key' },
     torch:   { name: 'Torch', d: 'Lights a dark cave' },
     pickaxe: { name: 'Pickaxe', d: 'Smashes boulders. Never used up', size: 2 },
+    shovel:  { name: 'Shovel', d: 'Dig up any grass hex you stand on for buried goodies. Wears out after 20 digs', size: 2 },
+    obsidian:{ name: 'Obsidian', d: 'Volcanic glass. Temper your weapon with it for +2 attack, beyond what a smith can do (up to 3 times)' },
+    potato:  { name: 'Potato', d: 'A dug-up potato. Restores a little health' },
     ladder:  { name: 'Ladder', d: 'Reach the top of a cliff', size: 2 },
     raft:    { name: 'Raft', d: 'Cross a deep lake', size: 2 },
     ckey:    { name: 'Crystal key', d: 'Opens a crystal door' },
@@ -364,6 +367,7 @@
     { id: 'hpot', needs: { berries: 1, water: 1 } },
     { id: 'bomb', needs: { flint: 1, stone: 1, iron: 1 } },
     { id: 'pickaxe', needs: { wood: 1, iron: 2 }, skill: ['artisan', 1] },
+    { id: 'shovel', needs: { wood: 2, iron: 1 } },
     { id: 'raft', needs: { wood: 3, rope: 1 }, skill: ['artisan', 2] },
     { id: 'ckey', needs: { crystal: 3 }, skill: ['artisan', 2] },
     { id: 'beacon', needs: { crystal: 4 }, unl: 'warp' },
@@ -501,6 +505,9 @@
     crystal: [["....c.....","...cCc....","...cCc..c.","..ccCcc.cC","..cCccc.cc","..ccccc.cc","..ccccc...","...ccc...."], { c: '#3ac8e0', C: '#e0ffff' }],
     seestone: [["...pppp...","..pPPPPp..",".pPwwPPPp.",".pPwePPPp.",".pPPPeePp.",".pPPPPPPp.","..pPPPPp..","...pppp..."], { p: '#4a2a9a', P: '#9a6aff', w: '#ffffff', e: '#e8d8ff' }],
     torch: [["....y.....","...yfy....","...fyf....","...fff....","....w.....","....w.....","....w.....","....w.....","....w....."], { w: '#8a5a2a', f: '#ff6a1a', y: '#ffe14a' }],
+    shovel: [["........ss",".......sSs","......w.s.",".....w....","....w.....","..ssw.....",".sSSs.....","sSSs......",".ss......."], { s: '#a8b0b8', S: '#e0e6ec', w: '#8a5a2a' }],
+    obsidian: [["...kk.....","..kKkk....",".kKpkkk...",".kkpKkkk..","..kkkkPk..","...kkkk...","....kk...."], { k: '#1a1424', K: '#4a3a6a', p: '#7a5aa8', P: '#c8a8ff' }],
+    potato: [["..........","...bbbb...","..bBbbbb..",".bbbbdbbb.",".bbdbbbbb.","..bbbbbb..","...bbbb..."], { b: '#a8803a', B: '#d8b060', d: '#5a3a1a' }],
     pickaxe: [["..sss.....",".s...ss...","......ws..",".....w..s.","....w....s","...w......","..w.......",".w........","w........."], { s: '#c8d0d8', w: '#8a5a2a' }],
     ladder: [[".w....w...",".wwwwww...",".w....w...",".w....w...",".wwwwww...",".w....w...",".w....w...",".wwwwww...",".w....w..."], { w: '#b07840' }],
     raft: [["..........","wwwwwwwwww","WrWWWWWrWW","wwwwwwwwww","WrWWWWWrWW","wwwwwwwwww"], { w: '#8a5a2a', W: '#b07840', r: '#e0c890' }],
@@ -618,10 +625,10 @@
   const maxHP = () => 30 + 6 * (P.lvl - 1) + gsum('hp') + P.bHp + 8 * sk('tough');
   const maxMP = () => 8 + 2 * (P.lvl - 1) + gsum('mp') + 4 * sk('mind');
   const pAtk = () => 3 + (P.lvl - 1) + gsum('atk') + P.bAtk + 2 * sk('str');
-  const pDef = () => gsum('def') + sk('skin');
+  const pDef = () => gsum('def') + sk('skin') - (P.curse && S.revealed < P.curse.until ? P.curse.def : 0);
   const curTile = () => tiles.get(key(guy.q, guy.r));
   const monAt = (q, r) => mons.get(key(q, r));
-  const BLOCK = { wall: 1, bear: 1, chasm: 1, burning: 1, blaze: 1, ice: 1, vault: 1, cave: 1, boulder: 1, cliff: 1, lake: 1, cdoor: 1 };
+  const BLOCK = { lava: 1, nest: 1, obelisk: 1, wall: 1, bear: 1, chasm: 1, burning: 1, blaze: 1, ice: 1, vault: 1, cave: 1, boulder: 1, cliff: 1, lake: 1, cdoor: 1 };
   const blocked = (t) => !!t && !!BLOCK[t.type];
   // blocked hexes (cave, wall, chasm...) are dead ends: the hexes behind them stay out of reach until you open them or find another way round
   // ...and the unrevealed hexes within 2 of a blocker stay sealed, so you cannot simply walk round it: open it with the right item
@@ -805,7 +812,7 @@
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 104;
+  const BUILD = 105;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -937,6 +944,8 @@
     if (d >= 32) w.push(['ice', 1.6], ['lake', 1.4]);
     if (d >= 20) w.push(['merchant', .3]);
     if (d >= 50) w.push(['vault', 1]);
+    if (d >= 100) w.push(['lava', 1.3]);
+    if (d >= 200) w.push(['nest', .8], ['obelisk', .45]);
     if (d >= 25) w.push(['crystal', 1.3]);
     if (d >= 50) w.push(['cdoor', .8]);
     const f = S.infl && unlocked('tiles') && INFL[S.infl];
@@ -995,6 +1004,9 @@
       case 'ice': t.type = type; addDue(['tree']); break;
       case 'wall': t.type = type; if (rnd() < .5) addDue(['flint', 'ore']); break;
       case 'cave': t.type = type; S.caveSeen = true; S.lastCave = d; if (!countOf('torch', true)) addDue(['flint', 'tree']); break;
+      case 'lava': t.type = type; break;
+      case 'nest': t.type = type; t.nt = 0; break;
+      case 'obelisk': t.type = type; break;
       case 'boulder': t.type = type; if (!countOf('pickaxe', true)) addDue(['ore', 'ore', 'tree']); break;
       case 'cliff': t.type = type; addDue(['vines', 'tree', 'tree']); break;
       case 'lake': t.type = type; addDue(['vines', 'tree', 'tree', 'tree']); break;
@@ -1460,6 +1472,9 @@
     vault: () => ['An old door', ['It leads somewhere... but it is locked tight', 'It needs an <b>old key</b>: elites, cave guardians and bosses sometimes carry one', 'Whatever is down there has been waiting a long time'], '&#128274;'],
     cdoor: () => ['Crystal door', ['If you listen closely, something behind it is singing', 'Craft a <b>Crystal key</b> (' + recTxt('ckey') + ') and use it next to the door'], '&#128142;'],
     phone: () => ['Playing on a phone', ['<b>Tap</b> a glowing outline to reveal a hex, tap a tile to walk there', '<b>Tap</b> an item in your bag to see what you can do with it', '<b>Double tap</b> a bag item to hold it, so Store all leaves it in your bag', '<b>Long press</b> anything for more information (turn it on in the Menu)', '<b>Pinch</b> to zoom and drag to look around'], '&#128241;'],
+    lava: () => ['Lava vent', ['Standing next to it burns you every step', 'Cast <b>Frost</b> on it to harden it into obsidian', 'Gather the obsidian to temper your weapon: +2 attack each time, up to 3, even past the smith limit'], '&#127755;'],
+    nest: () => ['Monster nest', ['While you are within 7 hexes, a monster crawls out every 10 steps', 'Blow it up with a <b>bomb</b>, or stand next to it and attack its brood-mother', 'Nests are stuffed with gold and treasure'], '&#129714;'],
+    obelisk: () => ['Cursed obelisk', ['Touch it and you are cursed: lower defense for the next 30 tiles', 'But it always gives a permanent gift too: attack or max health', 'Will you risk it?'], '&#128126;'],
     castle: () => ['A castle!', ['Step onto it and walk to the throne room', 'The ruler of this land has royal quests for brave adventurers', 'Finish a quest and return to any castle throne for a royal reward'], '&#127984;'],
     town: () => ['A town!', ['Step onto it to go inside: no monster will follow you there', 'Shops, a blacksmith, an enchanter and a fortune teller (who only works for space gems)', 'Inside, the streets reveal themselves one hex at a time as you walk'], '&#127968;'],
     merchant: () => ['A travelling merchant', ['Step onto the tent to trade', 'Buy supplies and gear, sell what you do not need, and spend spell points'], '&#9978;'],
@@ -1740,6 +1755,10 @@
     }
     if (t.type === 'hireling' && t.hire) { const hh = t.hire; A.push({ label: 'Talk to ' + hh.name, sub: hh.cls + ' · HP ' + hh.max + ' ATK ' + hh.atk + ' DEF ' + hh.def + ' · ' + hh.rate + ' gold per tile', hot: true, off: P.hire && 'You already employ ' + P.hire.name, run() { askHire('new', t); } }); }
     if (t.type === 'smith') A.push({ label: 'Visit the blacksmith', sub: 'reforge gear: up to +' + upCap() + ' each', hot: true, off: t.town && !unlocked('smith') && 'The smith takes no work yet: ' + lockMsg('smith').toLowerCase(), run() { openSmith(); } });
+    if (t.type === 'grass' && !t.dug && !S.cave && countOf('shovel') > 0) A.push({ label: 'Dig here', sub: 'shovel: ' + (P.digs || 20) + ' digs left', run() { dig(t); } });
+    if (t.type === 'obsfield' && t.units > 0) A.push({ label: 'Gather obsidian', sub: t.units + ' left', hot: true, run() { if (bagUsed() >= P.bagCap) return toast('Your bag is full'); t.units--; P.bag.push('obsidian'); P.seen.obsidian = 1; if (!t.units) t.type = 'stone', t.units = 0; toast('You chip off a shard of obsidian'); hudDirty = true; } });
+    { const n = DIRS.map(([a, b]) => tiles.get(key(t.q + a, t.r + b))).find(x => x && x.type === 'nest'); if (n) A.push({ label: 'Attack the monster nest', sub: 'its brood-mother defends it', hot: true, run() { const m = makeMonster(curD() + 10, { elite: true }); m.name = 'Nest Brood-mother'; m.nestK = key(n.q, n.r); m.maxHp = Math.round(m.maxHp * 1.3); m.hp = m.maxHp; placeMon(m, n.q, n.r); startBattle(m, 'map'); } }); }
+    { const o = DIRS.map(([a, b]) => tiles.get(key(t.q + a, t.r + b))).find(x => x && x.type === 'obelisk'); if (o) A.push({ label: 'Touch the cursed obelisk', sub: 'a dark bargain: a curse and a gift', run() { touchObelisk(o); } }); }
     if (t.type === 'castle') A.push({ label: 'Enter ' + (t.tn || 'the castle'), sub: 'royal quests await in the throne room', hot: true, run() { enterRoom(t, 'castle'); } });
     if (t.type === 'throne') A.push({ label: 'Approach the throne', sub: S.quest ? (questProg(S.quest)[2] ? 'your quest is done: claim the reward!' : 'report on your quest') : 'ask for a royal quest', hot: true, run() { openShop(); } });
     if (t.type === 'vaultopen') A.push({ label: 'Go down into the vault', sub: S.caves && S.caves[key(t.q, t.r)] ? 'the ghostly shop is still open' : 'what lies below?', hot: true, run() { enterRoom(t, 'vault'); } });
@@ -1939,7 +1958,7 @@
       if (t.type === 'cave') return { fn: () => lightCave(t) };
       if (['tree', 'bush', 'vines'].includes(t.type)) return { fn: () => { t.type = 'blaze'; t.out = gt + 15; t.units = 0; toast('It bursts into flames!'); } };
     }
-    if (k === 'frost') { if (t.type === 'burning' || t.type === 'blaze') return { fn: () => douse(t) }; if (t.type === 'lake') return { fn: () => freezeLake(t) }; }
+    if (k === 'frost') { if (t.type === 'burning' || t.type === 'blaze') return { fn: () => douse(t) }; if (t.type === 'lake') return { fn: () => freezeLake(t) }; if (t.type === 'lava') return { fn: () => { t.type = 'obsfield'; t.units = 2; stats.puzzles++; const w = toWorld(t.q, t.r); burst(w.x, w.y - 6, 30, ['#ffffff', '#8ae0ff', '#4a3a6a'], 60, -40); toast('The lava hisses and hardens into glittering obsidian! Step on it to gather some.'); } }; }
     if (k === 'bolt' && t.type === 'boulder') return { fn: () => smashBoulder(t) };
     return { why: SPELLS[k].name + ' has no effect there' };
   }
@@ -2100,8 +2119,52 @@
     return true;
   }
 
+  // ---------- digging, lava, nests and obelisks ----------
+  const DIGC = [
+    [35, () => pick(['Just dirt and a very confused worm.', 'Nothing but roots and pebbles.', 'You dig a fine hole. It is empty.']), null],
+    [40, () => 'Something in the soil!', () => { const r = rnd(); if (r < .45) return { kind: 'item', id: pick(['potato', 'potato', 'berries']) }; if (r < .75) return { kind: 'item', id: pick(['flint', 'stone']) }; return 'gold:' + ri(3, 9); }],
+    [17, () => 'You strike something good!', () => { const r = rnd(); if (r < .3) return { kind: 'item', id: pick(['iron', 'crystal']) }; if (r < .55) return { kind: 'item', id: 'hpot' }; if (r < .7) return { kind: 'item', id: 'meat' }; return 'gold:' + ri(20, 50); }],
+    [6, () => 'A buried treasure chest!', () => 'chest'],
+    [1.8, () => 'Something glows in the dirt...', () => rnd() < .5 ? 'gem' : 'ring'],
+    [.2, () => 'The ground trembles. A legendary blade rises from the earth!', () => 'earthsplitter'],
+    [2.5, () => 'Uh oh. You dug straight into a burrow...', () => 'ambush'],
+  ];
+  function dig(t) {
+    if (!t || t.type !== 'grass' || t.dug || S.cave) return;
+    const i = P.bag.indexOf('shovel'); if (i < 0) return;
+    t.dug = true; stats.digs = (stats.digs || 0) + 1; P.digs = (P.digs || 20) - 1;
+    if (P.digs <= 0) { P.bag.splice(i, 1); P.digs = 20; later(() => toast('Your shovel snaps in half! Time to make a new one.'), 900); }
+    const w = toWorld(t.q, t.r), d = S.revealed, row = wpick(DIGC.map((r, k) => [k, r[0]])), [, say, get] = DIGC[row]; burst(w.x, w.y, 14, ['#8a6a3a', '#5a3a1e', '#c8a060'], 40, -30);
+    let msg = say(); const got = get ? get() : null;
+    if (got && typeof got === 'object') { t.loot.push(got); msg += ' ' + ITEMS[got.id].name + '!'; }
+    else if (typeof got === 'string' && got.startsWith('gold:')) { const g = +got.slice(5) + Math.floor(d / 10); P.gold += gm(g); stats.gold += g; msg += ' ' + g + ' gold coins!'; }
+    else if (got === 'chest') { t.type = 'chest'; t.safe = true; t.rich = rnd() < .5; }
+    else if (got === 'gem') { addGems(1, 'Dug up from the earth!'); }
+    else if (got === 'ring') { t.loot.push(makeGear(d + 20, 2, 'ring')); }
+    else if (got === 'earthsplitter') { const g = makeGear(d + 60, 3, 'weapon'); g.name = 'The Earthsplitter'; g.atk = Math.round(g.atk * 1.4) + 4; g.el = 'earth'; g.elv = 2; g.col = '#d0a868'; g.unique = 1; t.loot.push(g); flash = .6;
+      cheer('dig', 'You found THE EARTHSPLITTER!', ['A legendary sword, buried long ago', 'Earth-enchanted (level II) and fiercely strong', 'There is only one in the whole world. And it is yours'], '&#9876;'); }
+    else if (got === 'ambush') { const m = makeMonster(d + 5); m.name = 'Angry ' + m.base.n; placeMon(m, t.q, t.r); later(() => startBattle(m, 'ambush'), 300); }
+    toast(msg + (P.bag.includes('shovel') ? ' (shovel: ' + P.digs + ' digs left)' : '')); hudDirty = true;
+  }
+  function stepHazards() {   // called once per step
+    if (S.cave) return; const hot = DIRS.some(([a, b]) => { const n = tiles.get(key(guy.q + a, guy.r + b)); return n && n.type === 'lava'; });
+    if (hot && !atShrine()) { const dmg = Math.max(2, Math.round(maxHP() * .05)); P.hp = Math.max(1, P.hp - dmg); toast('The lava vent scorches you for ' + dmg + '! Freeze it with Frost to make it safe.'); hudDirty = true; }
+    for (const t of tiles.values()) if (t.type === 'nest' && hd(t.q - guy.q, t.r - guy.r) <= 7 && ++t.nt >= 10) {
+      t.nt = 0; const free = DIRS.map(([a, b]) => tiles.get(key(t.q + a, t.r + b))).filter(n => n && !blocked(n) && !monAt(n.q, n.r) && !SPECIAL[n.type]);
+      if (free.length && [...mons.values()].length < 40) { const n = pick(free), m = makeMonster(curD()); m.roam = true; placeMon(m, n.q, n.r); toast('Something crawls out of the monster nest!'); }
+    }
+  }
+  function destroyNest(t, how) { t.type = 'nestdone'; stats.puzzles++; const d = S.revealed, g = ri(20, 40) + Math.floor(d / 4); P.gold += gm(g); stats.gold += g; t.loot.push(randItem(d)); if (rnd() < .6) t.loot.push(makeGear(d, 1));
+    const w = toWorld(t.q, t.r); burst(w.x, w.y - 6, 40, ['#9a3a8a', '#ff9a2a', '#ffffff'], 80, -40); flash = .4; toast(how + ' The monster nest is destroyed! Gold and treasure spill from its depths.'); }
+  function touchObelisk(t) {
+    t.type = 'obeliskdone'; stats.puzzles++; const lose = 2 + Math.floor(S.revealed / 100);
+    P.curse = { def: lose, until: S.revealed + 30 }; const b = rnd() < .5 ? 'atk' : 'hp';
+    if (b === 'atk') P.bAtk += 2; else { P.bHp += 12; P.hp += 12; }
+    flash = .5; hudDirty = true;
+    cheer('curse', 'The obelisk has marked you!', ['A cold curse grips you: -' + lose + ' defense for the next 30 tiles you explore', 'But power floods in too: ' + (b === 'atk' ? '+2 attack' : '+12 max health') + ', for the rest of your run', 'Dark bargains have a way of paying off... eventually'], '&#128126;');
+  }
   // ---------- bag item options ----------
-  const USE = { pack: 'add bag slot', shroom: 'eat', berries: 'eat', meat: 'eat', fish: 'eat raw', cooked: 'eat', water: 'drink', hpot: 'drink', mpot: 'drink', stew: 'eat', wood: 'make camp', crystal: 'absorb' };
+  const USE = { potato: 'eat', pack: 'add bag slot', shroom: 'eat', berries: 'eat', meat: 'eat', fish: 'eat raw', cooked: 'eat', water: 'drink', hpot: 'drink', mpot: 'drink', stew: 'eat', wood: 'make camp', crystal: 'absorb' };
   function itemOptions(i) {
     const e = P.bag[i], O = [];
     if (e === undefined) return O;
@@ -2117,6 +2180,7 @@
     const adj = DIRS.map(([a, b]) => tiles.get(key(guy.q + a, guy.r + b))).filter(Boolean);
     const near = (ty) => adj.find(t => t.type === ty);
     const spend = () => { P.bag.splice(P.bag.indexOf(id), 1); stats.items++; };
+    if ((id === 'bomb' || id === 'crbomb') && near('nest')) { const n = near('nest'); O.push({ label: 'Use: bomb the monster nest', sub: 'blows it apart', better: true, run() { spend(); destroyNest(n, 'BOOM!'); } }); }
     if (id === 'bomb' || id === 'crbomb') {
       const w = near('wall');
       O.push({ label: 'Use: blow up wall', sub: 'opens the sealed hex', better: !!w, off: !w && 'Stand next to a rock wall (or save it for battle)', run() {
@@ -2161,6 +2225,7 @@
     if (id === 'seestone') O.push({ label: 'Throw seeing stone', sub: 'lights up the hexes around where it lands · range ' + SEE_R, better: true, off: S.revealed < SEE_AT ? 'Unlocks at tile ' + SEE_AT : S.cave ? 'The stone is dull inside a cave' : mistCap() && 'The dark mist blocks it', run() { aim = 'i:seestone'; hudDirty = true; toast('Aim: click a revealed hex within ' + SEE_R + '. Right-click or Esc to cancel'); } });
     if (id === 'torch' || id === 'ttorch') { const c = near('cave');
       O.push({ label: 'Use: light the cave', sub: 'the torch is used up', better: !!c, off: !c && 'Stand next to a dark cave', run() { spend(); lightCave(c); } }); }
+    if (id === 'obsidian') { const w = P.eq.weapon; O.push({ label: 'Use: temper your weapon', sub: w ? '+2 attack to ' + w.name + ' (' + (w.obs || 0) + '/3)' : '', better: !!w && (w.obs || 0) < 3, off: !w ? 'Equip a weapon first' : (w.obs || 0) >= 3 && 'This weapon cannot take any more obsidian', run() { spend(); w.atk += 2; w.obs = (w.obs || 0) + 1; hudDirty = true; toast(w.name + ' is tempered with obsidian: ATK ' + w.atk); } }); }
     if (id === 'pickaxe') { const b = near('boulder');
       O.push({ label: 'Use: smash boulder', sub: 'the pickaxe is kept', better: !!b, off: !b && 'Stand next to a boulder', run() { smashBoulder(b); } }); }
     if (id === 'ladder') { const c = near('cliff');
@@ -2200,6 +2265,7 @@
     const mana = (n) => { const b = P.mp; P.mp = Math.min(mm, P.mp + Math.round(n)); return P.mp - b; };
     let msg;
     switch (id) {
+      case 'potato': msg = 'You eat a potato: +' + heal(8 + mh * .1) + ' HP'; break;
       case 'berries': msg = 'You eat berries: +' + heal(6 + mh * .08) + ' HP'; break;
       case 'meat': msg = 'You eat meat: +' + heal(10 + mh * .16) + ' HP'; break;
       case 'fish': msg = 'You eat raw fish: +' + heal(5 + mh * .05) + ' HP'; break;
@@ -2422,6 +2488,7 @@
     if (m.elite && rnd() < .5) t.loot.push({ kind: 'item', id: 'crystal' });
     if (m.hoard) { const g2 = ri(6, 14) * m.hoard + Math.floor(d / 5); P.gold += gm(g2); stats.gold += g2; t.loot.push(randItem(d), randItem(d)); if (m.hoard > 1) t.loot.push(makeGear(d, 1)); blog('The Mimic spills its hoard: +' + g2 + ' gold and loot!'); }
     if ((m.base.s === 'beast' || m.base.s === 'bear') && rnd() < .45) t.loot.push({ kind: 'item', id: 'hide' });
+    if (m.nestK) { const n = tiles.get(m.nestK); if (n && n.type === 'nest') destroyNest(n, 'The brood-mother falls!'); }
     if (m.quest) { t.loot.push({ kind: 'item', id: 'trophy' }); blog(m.name + ' is slain! Take its head to the throne.'); }
     if (S.quest && S.quest.type === 'hunt' && (!S.quest.el || mel(m) === S.quest.el)) S.quest.have++;
     if (m.guardian && S.cave && S.cave.qname && S.quest && S.quest.type === 'cave') { S.quest.done = true; blog(S.cave.qname + ' is cleared! Return to the castle.'); }
@@ -2571,7 +2638,7 @@
   function finishStep() {
     const mv = guy.mv; guy.prev = mv.from; if (pet) { pet.q = mv.from.q; pet.r = mv.from.r; }
     guy.q = mv.to.q; guy.r = mv.to.r; const w = toWorld(guy.q, guy.r); guy.x = w.x; guy.y = w.y; guy.mv = null;
-    stats.steps++; if (P.hire) P.hire.left--; if (P.charm && --P.charm.left <= 0) { toast('The charm fades and ' + P.charm.name + ' wanders off.'); P.charm = null; hudDirty = true; } petHunger(); poisonTick(); chestAge();
+    stats.steps++; if (P.hire) P.hire.left--; if (P.charm && --P.charm.left <= 0) { toast('The charm fades and ' + P.charm.name + ' wanders off.'); P.charm = null; hudDirty = true; } petHunger(); stepHazards(); poisonTick(); chestAge();
     if (P.tt > 0 && P.bag.includes('ttorch')) { P.tt--; if (P.tt <= 0) { P.bag.splice(P.bag.indexOf('ttorch'), 1); toast('Your burning torch sputters out'); } else if (P.tt <= 2) toast('Your burning torch is nearly out (' + P.tt + ' tile' + (P.tt > 1 ? 's' : '') + ' left)'); }
     onEnter(curTile()); hudDirty = true;
     if (!B && S.state === 'play') roamTick();   // monsters take one tile for every tile you take
@@ -2800,6 +2867,8 @@
       case 'road': return 'cobble';
       case 'towngate': return t.room === 'crystal' ? 'crys' : t.room === 'castle' ? 'marble' : t.room ? 'stone' : 'cobble';
       case 'vfloor': case 'vaultopen': return 'stone';
+      case 'lava': case 'obsfield': return 'burnt';
+      case 'nest': case 'nestdone': case 'obelisk': case 'obeliskdone': return 'stone';
       case 'hall': case 'hallg': case 'throne': return 'marble';
       case 'castle': return 'grass';
       case 'xfloor': case 'choir': case 'choirdone': case 'cdooropen': return 'crys';
@@ -3065,6 +3134,7 @@
     const ty = t.type, vr = varOf(t);
     if (t.ash && ty === 'grass') for (let i = 0; i < 8; i++) px(cx + (hash(t.q * 7 + i) - .5) * 40, cy + (hash(t.r * 5 + i + 3) - .5) * 18, 2, 1, '#1a120e');
     if (t.ash && t.type === 'grass') { ell(cx, cy + 1, 7, 3, '#2a2522'); ell(cx, cy + 1, 4, 1.6, '#4a423c'); }
+    if (t.dug && ty === 'grass') { ell(cx + 8, cy + 4, 8, 3.5, '#3a2412'); ell(cx + 8, cy + 3.4, 6, 2.4, '#5a3a1e'); ell(cx + 2, cy + 5, 3, 1.4, '#6a4a28'); }
     if (t.stump) ob('stump', 12, 10, 6, 8, fStump, cx - 12, cy + 1);
     switch (ty) {
       case 'tree': ob('tree' + vr, 40, 48, 20, 44, fTree(vr), cx - 10, cy + 2, undefined, Math.round(Math.sin(gt * 1.3 + t.q * 1.7 + t.r) * .8)); break;
@@ -3129,6 +3199,11 @@
       case 'cave': case 'cavelit': ob('cave', 40, 30, 20, 26, fCave, cx, cy + 3);
         if (ty === 'cavelit') { ell(cx + 1, cy - 1, 6, 4, '#4a2a10'); fFlame(cx - 9, cy - 4, .55, FIRE); fFlame(cx + 11, cy - 4, .55, FIRE); px(cx - 10, cy - 4, 2, 4, '#6b4423'); px(cx + 10, cy - 4, 2, 4, '#6b4423'); glow(cx, cy - 5, 28, '#ff9a3a', .45); } break;
       case 'boulder': ob('boulder', 34, 28, 17, 25, fBoulder, cx, cy + 3); break;
+      case 'lava': { for (let i = 0; i < 3; i++) { const a = gt * 1.6 + i * 2.1, r = 6 + i * 3; ell(cx + Math.cos(a) * 2, cy + 2, 16 - i * 4, 7 - i * 1.6, ['#5a1408', '#d8401a', '#ffb02e'][i]); } glow(cx, cy - 4, 30, '#ff6a1a', .6 + .15 * Math.sin(gt * 3)); for (let i = 0; i < 3; i++) { const p = (gt * .7 + i / 3) % 1; px(cx - 8 + i * 8, cy - 4 - p * 26, 2, 2, p < .5 ? '#ffe14a' : '#ff6a1a'); } } break;
+      case 'obsfield': ob('stone' + Math.max(1, t.units), 34, 22, 17, 17, fStones(Math.max(1, t.units), ['#140e1e', '#2a2038', '#4a3a6a', '#8a6ac8'], '#c8a8ff'), cx - 4, cy + 3); break;
+      case 'nest': { ell(cx, cy + 2, 18, 8, '#2a1424'); ell(cx, cy, 14, 6, '#5a2a4a'); for (let i = 0; i < 4; i++) { const a = i * 1.6 + gt * .4; ell(cx + Math.cos(a) * 9, cy - 2 + Math.sin(a) * 3, 4, 3, '#c8b890'); } glow(cx, cy - 4, 24, '#b040a0', .35 + .15 * Math.sin(gt * 2.5));  } break;
+      case 'nestdone': ell(cx, cy + 2, 16, 7, '#2a2024'); break;
+      case 'obelisk': case 'obeliskdone': ob('obelisk', 20, 50, 10, 46, () => {}, cx, cy + 2); glow(cx, cy - 26, 22, ty === 'obelisk' ? '#a020ff' : '#4a3a5a', ty === 'obelisk' ? .45 + .2 * Math.sin(gt * 2) : .15); break;
       case 'cliff': case 'cliffup': ob('cliff' + vr, 54, 60, 27, 40, fCliff(vr), cx, cy + 1); if (ty === 'cliffup') ob('ladder', 20, 28, 10, 17, fLadder, cx + 2, cy + 5); break;
       case 'bear': case 'bearfriend': {
         const fr = ty === 'bearfriend', bx = cx + (fr ? -14 : 0), by = cy + 2 + (fr ? 0 : Math.round(Math.sin(gt * 2) * .6));
@@ -3416,6 +3491,7 @@
     else if ((m = /^crys(\d+)$/.exec(k))) s = shardSpec(+m[1] + 1, CRYR, .3);
     else if (k === 'smith') s = smithSpec();
     else if (k.startsWith('bld_')) s = houseSpec(TOWNB[k.slice(4)]);
+    else if (k === 'obelisk') s = { w: 20, h: 50, ax: 10, ay: 46, f: .9, prims: [{ x: 0, y: -2, rx: 8, ry: 2, rz: 6, p: 6, c: STONER }, { x: 0, y: -22, rx: 4.5, ry: 20, rz: 4, p: 6, c: ['#0a0612', '#1a1028', '#2e2040', '#4a3a60', '#7a6aa0'], spec: .5 }, { x: 0, y: -44, rx: 4, ry: 3, rz: 3.5, p: 1.1, c: ['#0a0612', '#1a1028', '#2e2040', '#4a3a60', '#7a6aa0'] }, { x: 0, y: -28, rx: 1.4, ry: 5, rz: .5, z: 4, c: ['#3a0a5a', '#7a1ab0', '#c040ff', '#e8a0ff', '#ffffff'], em: .8 }] };
     else if (k === 'castlehex') { const tw = (x, z, h) => [{ x, y: -h, rx: 5, ry: h, rz: 5, z, p: 6, c: STONER, tex: .3 }, { x, y: -2 * h - 6, rx: 6.5, ry: 7, rz: 6.5, z, p: 1.1, c: ['#2a0a0a', '#5a1818', '#962a24', '#cc4a34', '#f07a50'] }];
       s = { w: 70, h: 64, ax: 35, ay: 54, f: .9, prims: [{ x: 0, y: -8, rx: 20, ry: 8, rz: 12, p: 6, c: STONER, tex: .3 }, { x: 0, y: -5, rx: 4, ry: 5, rz: 1, z: 12, p: 4, c: DARKR }, ...tw(-20, -6, 13), ...tw(20, -6, 13), ...tw(0, -10, 19), { x: 1.5, y: -58, rx: 3, ry: 1.6, rz: .4, z: -10, p: 2, c: GOLDR }, { x: 0, y: -54, rx: .5, ry: 4, rz: .5, z: -10, c: WOODR }] }; }
     else if (k === 'throne') s = { w: 30, h: 40, ax: 15, ay: 36, f: .9, prims: [{ x: 0, y: -3, rx: 10, ry: 3, rz: 8, p: 6, c: ['#2a0a14', '#5a1424', '#9a2834', '#d84a3a', '#ff8a5a'] }, { x: 0, y: -10, rx: 7, ry: 4, rz: 6, p: 6, c: GOLDR, spec: .6 }, { x: 0, y: -22, rx: 7, ry: 11, rz: 2, z: -5, p: 4, c: GOLDR, spec: .6 }, { x: 0, y: -22, rx: 4.5, ry: 8, rz: 1, z: -3.6, p: 4, c: ['#2a0a14', '#5a1424', '#9a2834', '#d84a3a', '#ff8a5a'] }, { x: 0, y: -35, rx: 3, ry: 3, rz: 1, z: -5, p: 2, c: ['#2a0a3a', '#6a1a8a', '#b04ae0', '#e8a0ff', '#ffffff'], em: .5 }] };
@@ -4035,7 +4111,7 @@
     cliffup: 'Clifftop lookout', lake: 'Deep lake: needs a raft', lakeraft: 'Your raft on the lake', cdoor: 'Crystal door: needs a crystal key', rubble: 'Rubble', lakeice: 'Frozen lake: safe to walk on', cfloor: 'Cave floor', stalag: 'Stalagmites', shrooms: 'Glowcap mushrooms: food', pool: 'Underground pool: water and blind fish', bones: 'Remains of a lost explorer', bonesdone: 'Searched remains',
     gemvein: 'SPACE GEM vein! A pickaxe makes mining it safe', den: 'Guardian den', dendone: 'The guardian\'s empty den', caveexit: 'Rope back to the surface', cavedone: 'A collapsed cave', cavelit: 'Lit cave entrance: step on it to go inside',
     lair: 'Boss lair', lairdone: 'A conquered lair', sigil: 'Sigil stone', brazier: 'Boss brazier: light it with a torch or wood + flint' };
-  Object.assign(TIPS, { castle: 'A castle: royal quests await in the throne room', hall: 'Castle hall', hallg: 'Castle hall', throne: 'The throne: speak with the ruler', vaultopen: 'An open vault door: stairs lead down to a hidden room', cdooropen: 'A crystal archway: a singing chamber lies beyond', choir: 'Singing crystals: sing their song for a blessing', choirdone: 'The crystals have gone quiet', vfloor: 'Old flagstones', xfloor: 'Crystal floor',
+  Object.assign(TIPS, { lava: 'Lava vent: scorches you when you stand next to it. Freeze it with Frost to make obsidian', obsfield: 'Hardened obsidian: gather it to temper your weapon', nest: 'Monster nest: spawns a monster every 10 steps while you are near. Bomb it, or stand next to it and attack', nestdone: 'A destroyed monster nest', obelisk: 'Cursed obelisk: touch it for a curse and a gift', obeliskdone: 'The obelisk is dark now', castle: 'A castle: royal quests await in the throne room', hall: 'Castle hall', hallg: 'Castle hall', throne: 'The throne: speak with the ruler', vaultopen: 'An open vault door: stairs lead down to a hidden room', cdooropen: 'A crystal archway: a singing chamber lies beyond', choir: 'Singing crystals: sing their song for a blessing', choirdone: 'The crystals have gone quiet', vfloor: 'Old flagstones', xfloor: 'Crystal floor',
     town: 'A town: step inside to shop, reforge, enchant and have your fortune told. Safe from monsters', towngate: 'Town gate: leave the town', road: 'Town street' }); for (const k in TOWNB) if (k !== 'smith') TIPS[k] = TOWNB[k].tip;
   let lastTip = '';
   Object.assign(TIPS, { hireling: 'Traveller for hire: fights beside you for wages', smith: 'Blacksmith: spend gold to reforge your gear' });
