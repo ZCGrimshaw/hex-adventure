@@ -1040,7 +1040,7 @@
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 109;
+  const BUILD = 110;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -1995,11 +1995,11 @@
         if (pet) pet.hp = pet.max; if (P.hire) P.hire.hp = P.hire.max; if (P.charm) P.charm.hp = P.charm.max; hudDirty = true; later(spawnMist, 1200); } }); }
     if (t.type === 'shrine' && unlocked('warp')) { const others = shrineList().length, cr = countOf('beacon', true), sh = countOf('crystal', true); A.push({ label: 'Warp to another shrine', sub: others + ' known shrine' + (others === 1 ? '' : 's') + ' · costs 1 crystal beacon (' + cr + ' held; craft 4 crystal shards into one)', off: !unlocked('warp') ? lockMsg('warp') : !others ? 'No other shrine found yet' : !cr && (sh >= 4 ? 'Craft a crystal beacon first (4 shards, press C)' : 'You need a crystal beacon: craft one from 4 crystal shards (you have ' + sh + ')'), run() { startWarp(); } }); }
     if ((t.type === 'shrine' || (t.type === 'towngate' && S.cave && S.cave.town)) && unlocked('tiles')) A.push({ label: 'Tile influence', sub: S.infl ? 'now: more ' + INFL[S.infl].n.toLowerCase() : 'choose what kind of land you find', run() { openInfl(); } });
-    if (t.type === 'shrine') A.push({ label: 'Spellbook', sub: activeSpells().length + ' / ' + spellSlots() + ' spells carried', run() { openBook(); } });
+    if (t.type === 'shrine' && Object.keys(P.spells).length) A.push({ label: 'Spellbook', sub: activeSpells().length + ' / ' + spellSlots() + ' spells carried', run() { openBook(); } });
     if (t.type === 'shrine') { if (S.realm) A.push({ label: 'Enter the Higher Realm', sub: S.caves && S.caves.realm ? 'explored ' + S.caves.realm.c.n + ' / ' + S.caves.realm.c.max + ' · every shrine leads here' : 'a pale realm above the shrine', hot: true, run() { enterCave(t, true); } });
       else A.push({ label: 'Set a shrine brick', sub: (S.sb || 0) + ' / 3 set on every shrine · ' + (P.sbrick || 0) + ' in your pouch', off: !(P.sbrick) && 'You need a shrine brick (1 in 7 bricks from blasted walls)', run() { setShrineBrick(t); } }); }
     if (t.type === 'shrine') A.push({ label: 'Store all items', sub: (P.bag.filter((e, i) => typeof e === 'string' && !heldAt(i)).length) + ' to store' + (heldCount() ? ' · held items stay' : ''), off: !P.bag.some((e, i) => typeof e === 'string' && !heldAt(i)) && 'Nothing to store', run() { storeAll(); } });
-    if (t.type === 'shrine') A.push({ label: 'Open stash', sub: stashUsed() + ' / ' + S.stashCap + ' slots', hot: true, run() { openStash(); } });
+    if (t.type === 'shrine' && (stashUsed() > 0 || P.bag.length)) A.push({ label: 'Open stash', sub: stashUsed() + ' / ' + S.stashCap + ' slots', hot: true, run() { openStash(); } });
     const regrow = (ty, sec) => { t.regrow = { type: ty, at: gt + sec }; };
     if (t.type === 'tree') gather('Chop tree', '+1 wood', 'wood', () => { t.type = 'grass'; t.stump = true; regrow('tree', 75); });
     if (t.type === 'bush') { const f = () => { if (--t.units <= 0) { t.type = 'grass'; regrow('bush', 60); } }; gather('Pick berries', t.units + ' left', 'berries', f); eat('Eat berries here', 'berries', f); }
@@ -2022,7 +2022,7 @@
     if (t.type === 'runestone' && t.read) A.push({ label: 'Read the rune stone again', sub: RUNES[t.rn][1] + ', the ' + ORD[t.idx] + ' rune', run() { t.read = 0; readStone(t); } });
     if (t.type === 'scales') A.push({ label: 'Use the scales', sub: 'balance a weight of ' + t.target, hot: true, run() { openScales(t); } });
     if (t.type === 'mirrors') A.push({ label: 'Study the mirrors', sub: t.mz.lit ? 'guide the light to the crystal' : 'a dark lantern hangs here', hot: true, run() { openMirrors(t); } });
-    if (t.type === 'altar') for (const el of t.need) if (!t.lit[el]) { const s2 = altarSrc(el); A.push({ label: 'Light the ' + ELS[el].n + ' brazier', sub: s2 ? 'using ' + s2.n : 'needs a ' + ELS[el].n.toLowerCase() + ' spell, arrow, weapon or essence', off: s2 ? null : 'You have nothing of ' + ELS[el].n + ' to light it with', better: !!s2, run() { lightAltar(t, el); } }); }
+    if (t.type === 'altar') for (const el of t.need) if (!t.lit[el]) { const s2 = altarSrc(el); A.push({ label: 'Light the ' + ELS[el].n + ' brazier', sub: s2 ? 'using ' + s2.n : 'needs a ' + ELS[el].n.toLowerCase() + ' spell, arrow, weapon or essence', off: s2 ? null : 'You have nothing of ' + ELS[el].n + ' to light it with', keep: 1, better: !!s2, run() { lightAltar(t, el); } }); }
     if (t.type === 'plate') { const g = tiles.get(t.gate), k = key(t.q, t.r);
       if (g && g.type === 'pgate') { if (pet && pet.stay !== k) A.push({ label: 'Stay', sub: petName() + ' waits on this plate', hot: true, run() { stayHere('pet'); } });
         if (P.hire && P.hire.stay !== k) A.push({ label: 'Stay', sub: P.hire.name + ' waits on this plate', hot: true, run() { stayHere('hire'); } }); } }
@@ -4806,17 +4806,19 @@
     tidyLoadout();
     const known = activeSpells();
     $('stashBtn').style.display = false && !atShrine() && !B ? '' : 'none';
+    $('bookBtn').style.display = Object.keys(P.spells).length ? '' : 'none';
     $('bookSub').textContent = known.length + ' / ' + spellSlots() + ' slots' + (P.spts ? ' \u00b7 ' + P.spts + ' pts' : '');
-    $('spells').innerHTML = known.length ? known.map((k, i) => '<button class="spell' + (P.mp < SPELLS[k].cost ? ' off' : '') + (aim === k ? ' on' : '') + '" data-k="' + k + '" title="' + SPELLS[k].name + ' Lv ' + P.spells[k] + ' (' + SPELLS[k].cost + ' MP, key ' + (i + 1) + '): ' + SPHELP[k] + '"><u>' + (i + 1) + '</u>' + img(ICONURL['sp_' + k]) + '<i>' + SPELLS[k].cost + '</i></button>').join('') : '<div class="nosp">No spells yet.<br>Find rune stones</div>';
+    $('spells').innerHTML = known.length ? known.map((k, i) => '<button class="spell' + (P.mp < SPELLS[k].cost ? ' off' : '') + (aim === k ? ' on' : '') + '" data-k="' + k + '" title="' + SPELLS[k].name + ' Lv ' + P.spells[k] + ' (' + SPELLS[k].cost + ' MP, key ' + (i + 1) + '): ' + SPHELP[k] + '"><u>' + (i + 1) + '</u>' + img(ICONURL['sp_' + k]) + '<i>' + SPELLS[k].cost + '</i></button>').join('') : '';
     let b = '', used = 0;
     const quiver = () => { const q = ['arrow', 'farrow', 'iarrow', 'parrow'].filter(k => ammo(k)).map(k => ammo(k) + (k === 'arrow' ? '' : k[0] === 'f' ? 'F' : k[0] === 'i' ? 'I' : 'P')).join(' '); return '<span style="position:absolute;top:1px;right:3px;font-size:10px;color:#ffe14a;font-weight:700">' + (q || '0') + '</span>'; };
     P.bag.forEach((e, i) => { used += esize(e); b += slotHTML(e, 'data-i="' + i + '"', e === 'bow' ? quiver() : e === 'ttorch' ? '<span style="position:absolute;top:1px;right:3px;font-size:10px;color:#ff9a3a;font-weight:700">' + P.tt + '</span>' : '').replace('class="slot', 'class="slot' + (bagSel === i ? ' sel' : '')); });
     for (let i = used; i < P.bagCap; i++) b += '<div class="slot empty"></div>';
     for (const [pk, nm, tip] of [['brick', 'Brick', 'Bricks (pouch, not your bag). Click on a cave rope tile to brace it open for one more visit'], ['sbrick', 'Shrine brick', 'Shrine bricks (pouch). Click while standing on a shrine to set one. Three open a Higher Realm']]) if (P[pk] > 0) b += '<div class="slot pouch" data-pouch="' + pk + '" title="' + tip + '">' + img(ICONURL[pk]) + '<span class="n">' + nm + ' x' + P[pk] + '</span></div>';
     if (renderHud.bagH !== b) { renderHud.bagH = b; $('bag').innerHTML = b; }
-    { const th = P.tool ? '<img src="' + ICONURL[P.tool] + '" style="width:36px;height:36px;image-rendering:pixelated"><b style="position:absolute;bottom:1px;left:0;right:0;font-size:9px">' + (P.tool === 'shovel' ? (P.digs || 20) + ' digs' : ITEMS[P.tool].name) + '</b>' : '<span style="font-size:9px;opacity:.6">TOOL</span>'; if (renderHud.toolH !== th) { renderHud.toolH = th; $('toolSlot').innerHTML = th; $('toolSlot').style.position = 'relative'; $('toolSlot').style.display = 'flex'; $('toolSlot').style.alignItems = 'center'; $('toolSlot').style.justifyContent = 'center'; } }
+    $('toolSlot').style.display = P.tool || P.bag.some(e => TOOLS[e]) ? 'flex' : 'none';
+    { const th = P.tool ? '<img src="' + ICONURL[P.tool] + '" style="width:36px;height:36px;image-rendering:pixelated"><b style="position:absolute;bottom:1px;left:0;right:0;font-size:9px">' + (P.tool === 'shovel' ? (P.digs || 20) + ' digs' : ITEMS[P.tool].name) + '</b>' : '<span style="font-size:9px;opacity:.6">TOOL</span>'; if (renderHud.toolH !== th) { renderHud.toolH = th; $('toolSlot').innerHTML = th; $('toolSlot').style.position = 'relative'; $('toolSlot').style.alignItems = 'center'; $('toolSlot').style.justifyContent = 'center'; } }
     if (bagSel !== null && (P.bag[bagSel] === undefined || B)) bagSel = null;
-    const A = bagSel !== null ? itemOptions(bagSel) : guy.mv || aim ? [] : actionsFor(curTile()); renderHud.A = A;
+    const A = bagSel !== null ? itemOptions(bagSel) : guy.mv || aim ? [] : actionsFor(curTile()).filter(a => !a.off || a.keep); renderHud.A = A;
     { const ah = A.map((a, i) => '<button class="act' + (a.off ? ' off' : '') + (a.buy ? ' buy' : '') + (a.hot ? ' hot' : '') + '" data-a="' + i + '">' + a.label + (a.better ? ' &#9650;' : '') + '<small>' + (a.off || a.sub) + '</small></button>').join(''); if (renderHud.actH !== ah) { renderHud.actH = ah; $('actions').innerHTML = ah; } }
     if (stashOpen) renderStash();
   }
