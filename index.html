@@ -421,6 +421,29 @@
     { need: { cooked: 2, wood: 1 }, tiles: ['river', 'tree', 'tree'] },
     { need: { rope: 1, bomb: 1 }, tiles: ['vines', 'flint', 'ore', 'stone'] },
   ];
+  // ---- elements: each element is weak to one other and shrugs off its own ----
+  const ELS = {
+    fire:  { n: 'Fire',  pre: 'Ember', col: '#ff8a2a', c: ['#ff7a2a', '#8a2a10'], weak: 'ice' },
+    ice:   { n: 'Ice',   pre: 'Frost', col: '#8ae0ff', c: ['#c8f2ff', '#3f7fb8'], weak: 'fire' },
+    storm: { n: 'Lightning', pre: 'Storm', col: '#ffe14a', c: ['#ffe86a', '#5a4aa0'], weak: 'earth' },
+    earth: { n: 'Earth', pre: 'Stone', col: '#d0a868', c: ['#b08a50', '#4a5a2a'], weak: 'storm' },
+  };
+  const EL_ORDER = ['fire', 'ice', 'storm', 'earth'];
+  const BASEEL = { Slime: 'earth', Bat: 'storm', Wolf: 'ice', Wraith: 'ice', Troll: 'earth', Golem: 'earth', Demon: 'fire', Dragon: 'fire',
+    'Gorgoth the Stone King': 'earth', 'Vexa the Blight Queen': 'storm', 'Ignar the Ember Wyrm': 'fire', 'Fenrok the Frost Fang': 'ice', 'The Hollow Bear': 'earth',
+    'Ooze Mother': 'earth', 'Gloom Matriarch': 'storm', 'Crystal Golem': 'ice', 'Deep Wraith': 'ice' };
+  const SPEL = { fire: 'fire', frost: 'ice', bolt: 'storm', farrow: 'fire', iarrow: 'ice', parrow: 'earth' };
+  const mel = (m) => m.el !== undefined ? m.el : (BASEEL[m.base.n] || '');
+  const elWeakTo = (e) => EL_ORDER.find(k => ELS[e].weak === k);
+  // how an attack of element src lands on monster m (melee is gentler both ways)
+  function elemX(src, m, melee) {
+    const e = mel(m); if (!src || !e) return null;
+    if (ELS[e].weak === src) return { x: melee ? 1.35 : 1.5, tag: 'WEAK!', col: '#ffe14a', weak: true };
+    if (e === src) return { x: melee ? .75 : .5, tag: 'resists', col: '#9aa8b8' };
+    return null;
+  }
+  const mixHex = (a, b, f) => { const x = rgb(a), y = rgb(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * f).toString(16).padStart(2, '0')).join(''); };
+  const elTag = (e) => e ? ELS[e].n + ' (weak to ' + ELS[ELS[e].weak].n.toLowerCase() + ')' : '';
   const MIMIC = { n: 'Mimic', s: 'mimic', c: ['#8a5a2a','#ffd23a'], d: 0, hp: 1.2, atk: 1.2, def: 1, t: 'double' };
   const TRAITS = { double: 'strikes twice', dodge: 'dodges attacks', charge: 'winds up huge hits (Defend!)', drain: 'drains magic', regen: 'regenerates' };
   // recipes revealed by touching a blocker
@@ -699,7 +722,7 @@
   function deleteSave() { if (!canSave()) return; idbDo('readwrite', st => st.delete('run')).catch(() => {}); }
   // older saves keep loading after updates: any field a newer version added gets its starting value
   function migrate(d) {
-    d.P = Object.assign({ ammo: { arrow: 0, farrow: 0, iarrow: 0, parrow: 0 }, tt: 0, hire: null, charm: null, hold: {}, brick: 0, sbrick: 0, bagCap: 6, sp: 0, sk: {}, lock: {}, awk: 0, loadout: null, seen: {}, known: {}, spells: {}, spts: 0, bHp: 0, bAtk: 0, gold: 0, bag: [] }, d.P);
+    d.P = Object.assign({ ess: { fire: 0, ice: 0, storm: 0, earth: 0 }, ammo: { arrow: 0, farrow: 0, iarrow: 0, parrow: 0 }, tt: 0, hire: null, charm: null, hold: {}, brick: 0, sbrick: 0, bagCap: 6, sp: 0, sk: {}, lock: {}, awk: 0, loadout: null, seen: {}, known: {}, spells: {}, spts: 0, bHp: 0, bAtk: 0, gold: 0, bag: [] }, d.P);
     if (!d.P.hold) d.P.hold = {};
     for (const k in d.P.hold) if (!Array.isArray(d.P.hold[k])) delete d.P.hold[k];   // build 72 saved holds by item kind; they are now per box
     if (d.P.book === undefined) d.P.book = Object.keys(d.P.spells || {}).length > 0;
@@ -761,7 +784,7 @@
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 91;
+  const BUILD = 92;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -798,7 +821,7 @@
   const freshStats = () => ({ kills: 0, elites: 0, chests: 0, gold: 0, dealt: 0, taken: 0, spells: 0, items: 0, shrines: 1, fled: 0, far: 0, steps: 0, traps: 0, puzzles: 0, bears: 0, crafted: 0, lookouts: 0, bosses: 0, caves: 0, caveTiles: 0, guardians: 0 });
   function newGame(noOnline) {
     tiles = new Map(); mons = new Map(); particles = []; B = null; pet = null; bagSel = null;
-    P = { ammo: { arrow: 0, farrow: 0, iarrow: 0, parrow: 0 }, brick: 0, sbrick: 0, tt: 0, hp: 30, mp: 8, xp: 0, lvl: 1, gold: 0, bagCap: 6, sp: 0, sk: {}, lock: {}, awk: 0, loadout: [], bHp: 0, bAtk: 0, bag: [], spells: {}, spts: 0, book: false, bookDue: false, seen: {}, known: {},
+    P = { ess: { fire: 0, ice: 0, storm: 0, earth: 0 }, ammo: { arrow: 0, farrow: 0, iarrow: 0, parrow: 0 }, brick: 0, sbrick: 0, tt: 0, hp: 30, mp: 8, xp: 0, lvl: 1, gold: 0, bagCap: 6, sp: 0, sk: {}, lock: {}, awk: 0, loadout: [], bHp: 0, bAtk: 0, bag: [], spells: {}, spts: 0, book: false, bookDue: false, seen: {}, known: {},
           eq: { weapon: null, shield: null, helmet: null, chest: null, legs: null, boots: null, ring1: null, ring2: null } };
     S = { state: 'play', rules: 2, revealed: 0, miles: 0, deaths: 0, nextShrine: 13, lastShrine: -7, nextShop: 24, nextHire: 28, nextSmith: 50, unl: {}, mseed: (Math.random() * 4294967296) >>> 0, gemsSpent: 0, freeRests: 3, cp: null, t0: Date.now(), stash: [], stashCap: 25, due: [], keyDue: false, nextBoss: 50, boss: null, bossN: 0, gems: 0, cave: null, firstCave: ri(18, 30), lastCave: -99, caveSeen: false };
     stats = freshStats();
@@ -845,6 +868,12 @@
       maxHp: Math.round((10 + 6 * L) * base.hp * (elite ? 1.7 : 1) * (1 + late)), atk: (3 + 1.75 * L) * base.atk * (elite ? 1.25 : 1) * (1 + late), def: .8 * L * base.def,
       roam: d >= 45 && rnd() < Math.min(.5, .2 + d / 600) };
     m.hp = m.maxHp; m.xp = Math.round((6 + 5 * L) * (base.hp + base.atk) / 2 * (elite ? 2.5 : 1)); m.gold = ri(1, 4) + L * (elite ? 4 : 1);
+    m.el = BASEEL[base.n] || '';
+    if (base !== MIMIC && d >= 20 && rnd() < Math.min(.4, .08 + d / 500)) {   // an elemental kind of this monster, tinted and named for it
+      const el = pick(EL_ORDER.filter(k => k !== m.el)), E = ELS[el];
+      m.el = el; m.base = Object.assign({}, base, { c: [mixHex(base.c[0], E.c[0], .62), mixHex(base.c[1], E.c[1], .5)], el });
+      m.name = (elite ? 'Elite ' : '') + E.pre + ' ' + base.n;
+    }
     return m;
   }
   function placeMon(m, q, r) { m.q = q; m.r = r; const w = toWorld(q, r); m.x = w.x; m.y = w.y; mons.set(key(q, r), m); }
@@ -1039,7 +1068,7 @@
     const L = scaleL(d) + 1, base = { n: def.n, s: def.s, c: def.c, hp: def.hp, atk: def.atk, def: def.def, t: '' };
     const m = { name: (tier ? 'Ancient ' : '') + def.n, base, L, elite: false, boss: true, moves: def.moves, trait: '', heldXp: 0, cool: 0, roam: false,
       maxHp: Math.round((12 + 6 * L) * def.hp * (1 + tier * .3)), atk: (3 + 1.75 * L) * def.atk * (1 + tier * .2), def: .8 * L * def.def };
-    m.hp = m.maxHp; m.xp = Math.round((6 + 5 * L) * 5); m.gold = 40 + L * 8; return m;
+    m.hp = m.maxHp; m.xp = Math.round((6 + 5 * L) * 5); m.gold = 40 + L * 8; m.el = BASEEL[def.n] || ''; return m;
   }
   function setupBoss(t, d) {
     const def = BOSSES[S.bossN % BOSSES.length], tier = Math.floor(S.bossN / BOSSES.length);
@@ -1546,13 +1575,14 @@
   }
   function arrowHit(k, m) {
     if (!mons.has(key(m.q, m.r))) return;
-    const t = tiles.get(key(m.q, m.r)), el = { farrow: 'fire', iarrow: 'frost' }[k], cmb = el ? spellCombo(el, t) : null;
-    let d = (2 + pAtk() * .8) * (1 + .15 * sk('fletch')) * (.85 + .3 * rnd()) * (k === 'farrow' ? 1.25 : 1) * (cmb ? cmb.x : 1);
+    const t = tiles.get(key(m.q, m.r)), el = { farrow: 'fire', iarrow: 'frost' }[k], cmb = el ? spellCombo(el, t) : null, ex = elemX(SPEL[k], m);
+    let d = (2 + pAtk() * .8) * (1 + .15 * sk('fletch')) * (.85 + .3 * rnd()) * (k === 'farrow' ? 1.25 : 1) * (cmb ? cmb.x : 1) * (ex ? ex.x : 1);
     d = Math.max(1, Math.round(d - m.def * .4)); m.hp = Math.max(0, m.hp - d); stats.dealt += d;
     wtxt.push({ x: m.x, y: m.y - 20, txt: String(d), col: { arrow: '#f0e0c0', farrow: '#ff8a2a', iarrow: '#8ae0ff', parrow: '#9aff5a' }[k], t: gt });
     if (cmb) { wtxt.push({ x: m.x, y: m.y - 34, txt: cmb.tag, col: cmb.x >= 1 ? '#ffe14a' : '#9aa8b8', t: gt }); toast(cmb.msg); }
+    if (ex) wtxt.push({ x: m.x + 14, y: m.y - 44, txt: ex.tag, col: ex.col, t: gt });
     if (m.hp <= 0) { if (B) { m.hp = 1; return; } startBattle(m, 'map'); B.log = [m.name + ' falls to your arrow!']; winBattle(); return; }
-    if (k === 'iarrow') { const fz = 10 + (cmb && cmb.ice || 0); m.cool = gt + fz; m.iced = gt + fz; toast(m.name + ' is frozen in place for a while'); return; }
+    if (k === 'iarrow' && mel(m) !== 'ice') { const fz = 10 + (cmb && cmb.ice || 0); m.cool = gt + fz; m.iced = gt + fz; toast(m.name + ' is frozen in place for a while'); return; }
     if (k === 'parrow') { m.poison = 6; m.poisonD = Math.max(2, Math.round(d * .35)); }
     if (m.warden) return toast(m.name + ' is hit but guards its sigil');
     if (rnd() < .5) { m.roam = true; m.hunted = true; m.cool = 0; toast(m.name + ' is hit and comes for you!' + (k === 'parrow' ? ' Poison is working on it' : '')); }
@@ -1642,13 +1672,15 @@
     if (!mons.has(key(m.q, m.r))) return;
     const L = P.lvl, lv = P.spells[k] || 1, pw = (1 + .2 * (lv - 1)) * (.9 + .2 * rnd()) * spMul();
     let d = k === 'fire' ? (6 + 2.5 * L) : k === 'bolt' ? (11 + 4 * L) : k === 'frost' ? (4 + 1.8 * L) : (5 + 2 * L);
-    const cmb = spellCombo(k, tiles.get(key(m.q, m.r)));
-    d = Math.max(1, Math.round(d * pw * (cmb ? cmb.x : 1))); m.hp = Math.max(0, m.hp - d); stats.dealt += d;
+    const cmb = spellCombo(k, tiles.get(key(m.q, m.r))), ex = elemX(SPEL[k], m);
+    d = Math.max(1, Math.round(d * pw * (cmb ? cmb.x : 1) * (ex ? ex.x : 1))); m.hp = Math.max(0, m.hp - d); stats.dealt += d;
     wtxt.push({ x: m.x, y: m.y - 20, txt: String(d), col: SPCOL[k], t: gt });
+    if (ex) wtxt.push({ x: m.x + 14, y: m.y - 44, txt: ex.tag, col: ex.col, t: gt });
     if (cmb) { wtxt.push({ x: m.x, y: m.y - 34, txt: cmb.tag, col: cmb.x >= 1 ? '#ffe14a' : '#9aa8b8', t: gt }); toast(cmb.msg + (cmb.x >= 1 ? ' (+' + Math.round((cmb.x - 1) * 100) + '% damage)' : ' (' + Math.round((cmb.x - 1) * 100) + '% damage)')); if (cmb.ice) m.iceBonus = cmb.ice; }
     if (k === 'drain') { const h = Math.round(d * .6); P.hp = Math.min(maxHP(), P.hp + h); wtxt.push({ x: guy.x, y: guy.y - 26, txt: '+' + h, col: '#7dff8f', t: gt }); }
     if (m.hp <= 0) { if (B) { m.hp = 1; return; } startBattle(m, 'map'); B.log = [m.name + ' falls to your ' + SPELLS[k].name + '!']; winBattle(); return; }
-    if (k === 'frost') { const fz = 15 + (m.iceBonus || 0); m.iceBonus = 0; m.cool = gt + fz; m.iced = gt + fz; if (!m.warden && !m.boss) { m.roam = true; m.hunted = true; m.fury = true; } toast(m.name + ' is frozen in place for a while' + (m.fury ? ', then it will hunt you!' : '')); }
+    if (k === 'frost' && mel(m) === 'ice') { m.roam = true; m.hunted = true; m.cool = 0; toast(m.name + ' is made of cold and cannot be frozen. It charges at you!'); }
+    else if (k === 'frost') { const fz = 15 + (m.iceBonus || 0); m.iceBonus = 0; m.cool = gt + fz; m.iced = gt + fz; if (!m.warden && !m.boss) { m.roam = true; m.hunted = true; m.fury = true; } toast(m.name + ' is frozen in place for a while' + (m.fury ? ', then it will hunt you!' : '')); }
     else if (m.warden) { toast(m.name + ' is hurt but guards its sigil'); }
     else { m.roam = true; m.hunted = true; m.fury = true; m.cool = 0; toast(m.name + ' is hurt and charges straight at you!'); }
     // cast at something right next to you and it hits back almost every time (a frozen foe cannot)
@@ -1856,7 +1888,7 @@
         msg = 'You make camp: +' + heal(mh * .3) + ' HP, +' + mana(mm * .3) + ' MP' + (c ? ', cooked ' + c + ' fish' : ''); i = P.bag.indexOf('wood'); } break;
       case 'stone': if (!inB) return null; { const dmg = 5 + 2 * P.lvl; hitMon(dmg); msg = 'You hurl a stone: ' + dmg + ' damage'; if (rnd() < .4 && B.m.hp > 0) { B.frozen = 1; msg += ', stunned!'; } } break;
       case 'stew': msg = 'You eat the stew: +' + heal(mh * .8) + ' HP, +' + mana(mm * .35) + ' MP'; break;
-      case 'frost': if (!inB) return null; { const dmg = 8 + 3 * P.lvl; hitMon(dmg, '#a0e8ff'); msg = 'The flask shatters: ' + dmg + ' damage'; if (B.m.boss) msg += ', but the boss shrugs off the cold'; else if (B.m.hp > 0) { B.frozen = Math.max(B.frozen, 2); msg += ', frozen for 2 turns!'; fx('Z', 'm', '#a0e8ff'); } } break;
+      case 'frost': if (!inB) return null; { const dmg = Math.round((8 + 3 * P.lvl) * elB('ice', B.m)); hitMon(dmg, '#a0e8ff'); B.elNote = ''; msg = 'The flask shatters: ' + dmg + ' damage'; if (B.m.boss) msg += ', but the boss shrugs off the cold'; else if (B.m.hp > 0) { B.frozen = Math.max(B.frozen, 2); msg += ', frozen for 2 turns!'; fx('Z', 'm', '#a0e8ff'); } } break;
       case 'crbomb': if (!inB) return null; { const dmg = 36 + 8 * P.lvl; hitMon(dmg, '#8ae8ff'); B.boom = gt; msg = 'CRYSTAL BLAST! ' + dmg + ' damage'; if (!B.m.boss && B.m.hp > 0) { B.frozen = Math.max(B.frozen, 1); msg += ', stunned!'; } } break;
       case 'bomb': if (!inB) return null; { const dmg = 18 + 5 * P.lvl; hitMon(dmg); B.boom = gt; msg = 'BOOM! The bomb deals ' + dmg + ' damage'; } break;
       default: return null;
@@ -1907,6 +1939,9 @@
   const threatWord = (m) => { const r = threat(m); return r < .25 ? 'weak' : r < .6 ? 'a fair fight' : r < 1 ? 'dangerous' : 'deadly'; };
   function blog(s) { B.log.push(s); if (B.log.length > 5) B.log.shift(); }
   function fx(txt, who, col) { if (!B || TEST) return; B.fx.push({ txt: String(txt), who, col, t: gt, dx: (rnd() - .5) * 10 }); }
+  // element bonus in battle: shows WEAK!/resists over the monster and returns the damage multiplier
+  function elB(src, m, melee) { const e = elemX(src, m, melee); if (!e) return 1; fx(e.tag, 'm', e.col); if (B.fx.length) Object.assign(B.fx[B.fx.length - 1], { tag: 1, dx: 22 }); B.elNote = e.weak ? m.name + ' is weak to ' + ELS[src].n.toLowerCase() + '!' : m.name + ' resists ' + ELS[src].n.toLowerCase() + '.'; return e.x; }
+  const elNote = () => { const n = B && B.elNote; if (B) B.elNote = ''; return n ? ' ' + n : ''; };
   function hitMon(d, col) { d = Math.max(1, Math.round(d)); B.m.hp = Math.max(0, B.m.hp - d); stats.dealt += d; B.hitM = gt; fx(d, 'm', col || '#ffffff'); return d; }
   function hitPlayer(mult, verb) {
     const m = B.m; let d = Math.max(1, Math.round(m.atk * mult * (.85 + .3 * rnd()) - pDef() * .5));
@@ -1937,8 +1972,9 @@
       else {
         const crit = rnd() * 100 < Math.min(85, 6 + gsum('crit') + 4 * sk('crit'));
         if (crit) fx('CRIT', 'm', '#ffe14a');
-        const d = hitMon((pAtk() * (.85 + .3 * rnd()) - mdef(m) * .5) * (crit ? 1.8 : 1), crit ? '#ffe14a' : '#ffffff');
-        blog((crit ? 'CRITICAL! ' : '') + 'You hit ' + m.name + ' for ' + d + '.');
+        const w = P.eq.weapon, wx = w && w.el ? elB(w.el, m, true) : 1;
+        const d = hitMon((pAtk() * (.85 + .3 * rnd()) - mdef(m) * .5) * (crit ? 1.8 : 1) * wx, crit ? '#ffe14a' : w && w.el ? ELS[w.el].col : '#ffffff');
+        blog((crit ? 'CRITICAL! ' : '') + 'You hit ' + m.name + ' for ' + d + '.' + elNote());
       }
     } else if (type === 'shoot') {
       if (!P.bag.includes('bow') || !ammo(arg)) return; P.ammo[arg]--; stats.items++; B.lunge = { who: 'p', t: gt }; hudDirty = true;
@@ -1946,20 +1982,21 @@
       else {
         const nm = { arrow: 'Arrow', farrow: 'Fire arrow', iarrow: 'Ice arrow', parrow: 'Poison arrow' }[arg];
         const dm = (2 + pAtk() * .8) * (1 + .15 * sk('fletch')) * (.85 + .3 * rnd()) * (arg === 'farrow' ? 1.25 : arg === 'parrow' ? 1.1 : 1);
-        const d = hitMon(Math.max(1, dm - mdef(m) * .4), { arrow: '#f0e0c0', farrow: '#ff8a2a', iarrow: '#8ae0ff', parrow: '#9aff5a' }[arg]);
+        const d = hitMon(Math.max(1, dm - mdef(m) * .4) * elB(SPEL[arg], m), { arrow: '#f0e0c0', farrow: '#ff8a2a', iarrow: '#8ae0ff', parrow: '#9aff5a' }[arg]);
         let extra = '';
-        if (arg === 'iarrow' && !m.boss && m.hp > 0) { const f = !m.elite || rnd() < .6; if (f) { B.frozen = 1; extra = ' and freezes it'; } else extra = ', but it resists the freeze'; }
+        if (arg === 'iarrow' && mel(m) === 'ice') extra = ', but cold cannot hold it';
+        else if (arg === 'iarrow' && !m.boss && m.hp > 0) { const f = !m.elite || rnd() < .6; if (f) { B.frozen = 1; extra = ' and freezes it'; } else extra = ', but it resists the freeze'; }
         if (arg === 'parrow' && m.hp > 0) { m.poison = 6; m.poisonD = Math.max(2, Math.round(d * .35)); extra = '. Poison sets in'; }
-        blog(nm + ' hits ' + m.name + ' for ' + d + extra + '.');
+        blog(nm + ' hits ' + m.name + ' for ' + d + extra + '.' + elNote());
       }
     } else if (type === 'defend') { B.defend = true; P.mp = Math.min(maxMP(), P.mp + 1); blog('You brace yourself. (+1 MP)'); }
     else if (type === 'magic') {
       const sp = SPELLS[arg], lv = P.spells[arg]; if (!sp || !lv || P.mp < sp.cost || (!TEST && activeSpells().indexOf(arg) < 0)) return;
       P.mp -= sp.cost; stats.spells++; const pw = (1 + .2 * (lv - 1)) * (.9 + .2 * rnd()) * spMul();
       B.spell = { k: arg, t: gt };
-      if (arg === 'fire') blog('Fireball burns ' + m.name + ' for ' + hitMon((6 + 2.5 * L) * pw, '#ffb02e') + '.');
-      else if (arg === 'bolt') blog('Lightning strikes for ' + hitMon((11 + 4 * L) * pw, '#fff2a8') + '!');
-      else if (arg === 'frost') { const d = hitMon((4 + 1.8 * L) * pw, '#a0e8ff'); const f = !m.elite || rnd() < .6; if (f) B.frozen = 1; blog('Frost deals ' + d + (f ? ' and freezes it.' : ', but it resists the freeze.')); }
+      if (arg === 'fire') blog('Fireball burns ' + m.name + ' for ' + hitMon((6 + 2.5 * L) * pw * elB('fire', m), '#ffb02e') + '.' + elNote());
+      else if (arg === 'bolt') blog('Lightning strikes for ' + hitMon((11 + 4 * L) * pw * elB('storm', m), '#fff2a8') + '!' + elNote());
+      else if (arg === 'frost') { const d = hitMon((4 + 1.8 * L) * pw * elB('ice', m), '#a0e8ff'), note = elNote(); const f = mel(m) !== 'ice' && (!m.elite || rnd() < .6); if (f) B.frozen = 1; blog('Frost deals ' + d + (f ? ' and freezes it.' : mel(m) === 'ice' ? ', but cold cannot hold it.' : ', but it resists the freeze.') + note); }
       else if (arg === 'drain') { const d = hitMon((5 + 2 * L) * pw, '#c878ff'), h = Math.round(d * .6); P.hp = Math.min(mh, P.hp + h); fx('+' + h, 'p', '#7dff8f'); blog('Drain steals ' + d + ' (+' + h + ' HP).'); }
       else if (arg === 'charm') {
         if (m.boss) blog(m.name + ' is far too mighty to charm.'); else if (P.charm) blog('You already have ' + P.charm.name + ' following you.');
@@ -2057,6 +2094,7 @@
     if (m.elite && rnd() < .5) t.loot.push({ kind: 'item', id: 'crystal' });
     if (m.hoard) { const g2 = ri(6, 14) * m.hoard + Math.floor(d / 5); P.gold += gm(g2); stats.gold += g2; t.loot.push(randItem(d), randItem(d)); if (m.hoard > 1) t.loot.push(makeGear(d, 1)); blog('The Mimic spills its hoard: +' + g2 + ' gold and loot!'); }
     if ((m.base.s === 'beast' || m.base.s === 'bear') && rnd() < .45) t.loot.push({ kind: 'item', id: 'hide' });
+    { const e = mel(m); if (e && (m.elite || m.boss || m.guardian || rnd() < .6)) { const n = m.boss || m.guardian ? 3 : m.elite ? 2 : 1; P.ess[e] = (P.ess[e] || 0) + n; blog('+' + n + ' ' + ELS[e].n.toLowerCase() + ' essence (enchanters use it).'); } }
     if (S.keyDue && rnd() < (m.boss || m.guardian ? 1 : m.base.d >= 90 ? .6 : m.elite ? .45 : 0)) { S.keyDue = false; t.loot.push({ kind: 'item', id: 'key' }); blog('A powerful foe like this guarded an old key!'); }
     if (m.mist && S.boss && !S.boss.open) { const b = S.boss, o = b.offer || {}, pool = b.gate === 'braziers' ? ['wood', 'flint'] : b.gate === 'wardens' ? ['hpot', 'meat'] : Object.keys(o).map(k => ({ cooked: 'fish', torch: pick(['wood', 'flint']), bomb: pick(['flint', 'iron', 'stone']), rope: 'vine' })[k] || k);
       t.loot.push({ kind: 'item', id: pick(pool) }); if (rnd() < .5) t.loot.push({ kind: 'item', id: pick(pool) }); blog('The mist creature leaves something behind.'); }
@@ -3220,16 +3258,17 @@
   function* monBuildG(base, sc, mm) { const s = monSpec(base); s.f = (MONH[base.s] || 20) * (BIGM[base.n] || 1) / s.nh * sc; const c = yield* lpRenderG(s, mm); c.float = s.float; return c; }
   const silOf = (c, k) => c[k] || (c[k] = silC(c, k === 'w8' ? '#ffffff' : '#9fe8ff'));
   const monBuild = (base, sc) => (mm) => { const g = monBuildG(base, sc, mm); let r; do r = g.next(); while (!r.done); return r.value; };
+  const bkey = (b) => b.n + (b.el ? '~' + b.el : '');
   function monLP(m, sc, battle) {
     const base = m.base;
-    if (battle) { const k = 'MB|' + base.n + '|' + sc; if (WARM.job && WARM.job.k === k && WARM.job.m === bM) WARM.job = null; const had = TEX.has(k), c = texNow(k, monBuild(base, sc), bM); if (!had) trimBattleTex(k); return c; }
-    const k = 'M|' + base.n + '|' + (m.roam ? 1 : 0) + '|' + sc;
+    if (battle) { const k = 'MB|' + bkey(base) + '|' + sc; if (WARM.job && WARM.job.k === k && WARM.job.m === bM) WARM.job = null; const had = TEX.has(k), c = texNow(k, monBuild(base, sc), bM); if (!had) trimBattleTex(k); return c; }
+    const k = 'M|' + bkey(base) + '|' + (m.roam ? 1 : 0) + '|' + sc;
     return TEST ? null : texGet(k, monBuild(base, sc));
   }
   // ---- battle sprites are pre-built in spare frames, so a fight (even a dragon or a boss) opens without a hitch ----
   const WARM = { q: [], job: null, worst: 0 };
   function warmBattle(base, boss, near) {
-    if (TEST || !base) return; const sc = boss ? 2.5 : 2, k = 'MB|' + base.n + '|' + sc, e = TEX.get(k);
+    if (TEST || !base) return; const sc = boss ? 2.5 : 2, k = 'MB|' + bkey(base) + '|' + sc, e = TEX.get(k);
     if ((e && e.m === bM) || (WARM.job && WARM.job.k === k) || WARM.q.some(x => x.k === k)) return;
     WARM.q[boss || near ? 'unshift' : 'push']({ k, mk: (mm) => monBuildG(base, sc, mm) });
   }
@@ -3268,7 +3307,7 @@
   }
   function monCanvas(m) {
     const c0 = m.base.c[0], pal = { a: c0, A: shade(c0, .35), b: m.base.c[1], e: m.roam ? '#ff2a2a' : '#101010', w: '#ffffff', k: shade(c0, -.45), y: '#ffd23a' };
-    return sprite('mon|' + m.base.n + '|' + (m.roam ? 1 : 0), SPR[m.base.s], pal);
+    return sprite('mon|' + bkey(m.base) + '|' + (m.roam ? 1 : 0), SPR[m.base.s], pal);
   }
   function drawHeroAt(gx, gy, face, walking, frame, sc) {
     sc = sc || 1;
@@ -3695,7 +3734,7 @@
       if (hoverT.type === 'lair' && S.boss) s = S.boss.m.name + ' · ' + gateText();
       if (hoverT.type === 'brazier') s += hoverT.lit ? ' (lit)' : '';
       if (hoverT.type === 'sigil') s += hoverT.lit ? ' (awakened)' : ' (dormant)';
-      if (m) s = m.name + ' Lv ' + m.L + ' · looks ' + threatWord(m) + (m.trait ? ' · ' + TRAITS[m.trait] : '') + (m.roam ? ' · hunter' : '') + (m.heldXp ? ' · holds your XP' : '');
+      if (m) s = m.name + ' Lv ' + m.L + ' · looks ' + threatWord(m) + (mel(m) ? ' · ' + elTag(mel(m)) : '') + (m.trait ? ' · ' + TRAITS[m.trait] : '') + (m.roam ? ' · hunter' : '') + (m.heldXp ? ' · holds your XP' : '');
       else if (hoverT.grave) s = 'Your grave: walk here to recover your things';
       else if (hoverT.loot.length) s += ' · ' + hoverT.loot.map(i => i.kind === 'gear' ? i.name : ITEMS[i.id].name).slice(0, 3).join(', ');
       if (aim) { const u = spellUse(aim, hoverT); s = u.fn ? (aim.startsWith('a:') ? 'Shoot ' + ITEMS[aim.slice(2)].name.toLowerCase() + ' here' : aim.startsWith('i:') ? 'Throw the seeing stone here' : 'Cast ' + SPELLS[aim].name + ' here') + (sel ? ' · tap again to confirm' : '') : u.why; }
@@ -3869,8 +3908,8 @@
       for (let i = 0; i < 18; i++) { const a = i / 18 * 6.28; bdot(mx + Math.cos(a) * 26 * p, mc + Math.sin(a) * 18 * p, 1.4 * (1 - p) + .3, i % 2 ? '#ffaa2e' : '#ffe14a'); } bglow(mx, mc, 46, '#ff7a2a', .7 * (1 - p)); }
     // numbers and labels
     B.fx = B.fx.filter(f => gt - f.t < 1);
-    for (const f of B.fx) { const p = gt - f.t, x = (f.who === 'p' ? hx : mx) + f.dx, y = (f.who === 'p' ? hy - 46 : Math.max(16, mtop + 2)) - p * 14 - Math.sin(Math.min(1, p * 4) * Math.PI) * 3;
-      G.globalAlpha = p > .75 ? (1 - p) * 4 : 1; text(f.txt, x, y, f.col, p < .1 ? 2.4 - p * 4 : 2); G.globalAlpha = 1; }
+    for (const f of B.fx) { const p = gt - f.t, x = (f.who === 'p' ? hx : mx) + f.dx, y = (f.who === 'p' ? hy - 46 : Math.max(16, mtop + 2)) - p * 14 - Math.sin(Math.min(1, p * 4) * Math.PI) * 3 + (f.tag ? 16 : 0);
+      G.globalAlpha = p > .75 ? (1 - p) * 4 : 1; text(f.txt, x, y, f.col, f.tag ? 1.1 : p < .1 ? 2.4 - p * 4 : 2); G.globalAlpha = 1; }
     G.save(); G.setTransform(k, 0, 0, k, 0, 0);
     if (boss && B.result !== 'win') text('BOSS', 80, 3, Math.floor(gt * 2) % 2 ? '#ff4a4a' : '#ffffff', 1.6);
     if (B.result === 'win') { bglow(80, 10, 40, '#ffe14a', .25); text('VICTORY', 80, 4, '#ffe14a', 2.2); }
@@ -4909,6 +4948,7 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
       hd('Growing stronger') + li(['You gain a skill point every level and 2 from each boss. Higher ranks of a skill cost more points. Master every skill for an <b>Awakening</b>: your bonuses lock in, the tree resets, and levels need 1.5x more XP.', 'The first rune stone you find is a spell book: pick Fireball, Frost or Heal. Every rune after that gives a spell point, which you spend at a shop to learn new spells or make known ones stronger. You carry only 3 spells (up to 6 with Arcane Focus).', 'Gear drops from chests, monsters and shops. Compare before you equip, and reinforce armor with iron.']) +
       hd('Crafting') + li(['Press C. Rope, torch, bridge, bomb and health potion are always open. Pickaxe, ladder, raft, crystal key, crystal bomb and pack upgrade unlock with the <b>Artisan</b> skill. Magic potion, smoke bomb, frost flask and hearty stew unlock with <b>Alchemy</b>.', 'At a shrine, crafting also uses materials from your stash.']) +
       hd('Space gems') + li(['Gems come from caves and from slain guardians and bosses.', '<b>Spend:</b> one gem pays for a full rest at a shrine (your first 3 rests are free; with no gem you only recover half).', '<b>Score:</b> every gem you find counts toward your Hall of Greats score. Spending a gem never lowers it.']) +
+      hd('Elements') + li(['Many monsters have an element: <b style="color:#ff8a2a">fire</b>, <b style="color:#8ae0ff">ice</b>, <b style="color:#ffe14a">lightning</b> or <b style="color:#d0a868">earth</b>. Hover a monster or look under its health bar to see it.', 'Fire beats ice, ice beats fire, lightning beats earth and earth beats lightning: a weakness takes 50% more damage, and a monster takes half from its own element. Ice monsters cannot be frozen.', 'Fireball is fire, Frost is ice, Lightning is lightning; fire arrows are fire, ice arrows ice, poison arrows earth.', 'Elemental monsters often leave <b>essence</b> behind. Enchanters in towns use it to give your weapon an element.']) +
       hd('Shops and keys') + li(['A shop appears every so often. Open it to buy and sell in its own window: potions, gear, tomes (+1 skill point), and a spell trainer that takes spell points, and rarely a Draught of Rebirth that resets your skills.', 'A locked vault needs an <b>old key</b>, which powerful monsters drop: elites, cave guardians, bosses, trolls, golems, demons and dragons.']) +
       hd('Bosses and caves') + li(['Every so often a lair appears and a mist blocks the way until you open it (wardens, braziers or an offering) and defeat the boss.', 'Caves are dark: light a torch to go in. They hold gem veins and a guardian. Climb the rope to leave.']) +
       hd('Things you will meet') + '<table style="width:100%;font-size:13px;border-collapse:collapse">' + Object.keys(HINT).map(k => '<tr><td style="padding:2px 6px 2px 0;color:#9fe8ff;white-space:nowrap;vertical-align:top;text-transform:capitalize">' + k + '</td><td style="padding:2px 0;border-bottom:1px solid #22332a">' + HINT[k] + '</td></tr>').join('') + '</table>' +
@@ -5287,7 +5327,8 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
     if (TEST || !B) return;
     const m = B.m, mh = maxHP(), mm = maxMP();
     { const th = threatLook(m), nm = $('bMname'); nm.textContent = m.name + ' · Lv '; const sp = document.createElement('span'); sp.textContent = m.L; sp.style.cssText = 'color:' + th.col + ';font-size:' + th.px + 'px;font-weight:900;text-shadow:0 0 ' + Math.round(th.k * 8) + 'px ' + th.col; nm.appendChild(sp); } $('bPlv').textContent = '· Lv ' + P.lvl;
-    $('bMinfo').textContent = (m.trait ? 'It ' + TRAITS[m.trait] : '') + (B.frozen ? ' · frozen' : '') + (B.charging ? ' · WINDING UP!' : '');
+    { const e = mel(m), inf = $('bMinfo'); inf.textContent = (m.trait ? 'It ' + TRAITS[m.trait] : '') + (B.frozen ? ' · frozen' : '') + (B.charging ? ' · WINDING UP!' : '');
+      if (e) { const sp = document.createElement('span'); sp.textContent = (inf.textContent ? ' · ' : '') + elTag(e); sp.style.cssText = 'color:' + ELS[e].col + ';font-weight:700'; inf.appendChild(sp); } }
     $('bPhp').style.width = pct(P.hp, mh); $('bPhpT').textContent = 'HP ' + P.hp + ' / ' + mh;
     $('bPmp').style.width = pct(P.mp, mm); $('bPmpT').textContent = 'MP ' + P.mp + ' / ' + mm;
     $('bBear').textContent = pet ? petName().replace(/^./, c => c.toUpperCase()) + ' buddy HP ' + pet.hp + ' / ' + pet.max : '';

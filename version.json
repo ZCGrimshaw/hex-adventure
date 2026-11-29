@@ -1,4 +1,1 @@
-{
-  "build": 91,
-  "notes": "Remote stash (25 gems) now adds a Stash button beside the Spellbook, and key T, to take items out of your stash from anywhere."
-}
+{"build": 92, "notes": "Elements! Monsters can be fire, ice, lightning or earth. Hit a weakness for 50% more damage, and elemental foes leave essence behind."}
