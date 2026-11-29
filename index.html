@@ -364,7 +364,6 @@
     { id: 'hpot', needs: { berries: 1, water: 1 } },
     { id: 'bomb', needs: { flint: 1, stone: 1, iron: 1 } },
     { id: 'pickaxe', needs: { wood: 1, iron: 2 }, skill: ['artisan', 1] },
-    { id: 'ladder', needs: { wood: 2, rope: 1 }, skill: ['artisan', 1] },
     { id: 'raft', needs: { wood: 3, rope: 1 }, skill: ['artisan', 2] },
     { id: 'ckey', needs: { crystal: 3 }, skill: ['artisan', 2] },
     { id: 'beacon', needs: { crystal: 4 } },
@@ -806,7 +805,7 @@
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 102;
+  const BUILD = 103;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -933,7 +932,6 @@
     if (d >= 10) w.push(['mystery', 4], ['chasm', 2]);
     if (d >= 10 && d - S.lastCave >= 30) w.push(['cave', .9]);
     if (d >= 12) w.push(['wall', 2.2], ['ore', 2.5]);
-    if (d >= 25) w.push(['cliff', 1.4]);
     if (d >= 25) w.push(['trap', 1 + Math.min(5, (d - 25) / 40)]);
     if (d >= 28) w.push(['boulder', 1.5]);
     if (d >= 32) w.push(['ice', 1.6], ['lake', 1.4]);
@@ -1187,7 +1185,7 @@
       q.title = 'Slay ' + q.name; q.text = '"A ' + (el ? ELS[el].n.toLowerCase() + ' ' : '') + base.n.toLowerCase() + ' called ' + q.name + ' terrorises my lands. Slay the beast and bring me its head!"'; q.how = 'It will show itself somewhere ahead within the next ' + (q.at - d) + ' tiles you explore'; }
     else if (type === 'cave') { q.name = pick(CAVEN); q.title = 'Clear ' + q.name; q.text = '"Something foul has made its lair in ' + q.name + '. Go down, defeat whatever rules there, and come back to tell me of it."'; q.how = 'The next cave you enter is ' + q.name + '. Defeat its guardian'; }
     else if (type === 'fetch') { const [id, n] = pick([['iron', 4], ['hide', 3], ['crystal', 3], ['flint', 4], ['wood', 6], ['berries', 5], ['meat', 3], ['vine', 5]]); q.id = id; q.need = n; q.title = 'Bring ' + n + ' ' + ITEMS[id].name.toLowerCase(); q.text = '"The castle stores run low. Bring me ' + n + ' ' + ITEMS[id].name.toLowerCase() + ' and you shall be rewarded."'; q.how = 'Carry them in your bag or stash, then return to any castle'; }
-    else if (type === 'craft') { const ok = [['bridge', 1], ['bomb', 2], ['hpot', 3], ['torch', 3], ['rope', 3], ['pickaxe', 1], ['ckey', 1], ['smoke', 2], ['ladder', 1]].filter(([id]) => { const r = RECIPES.find(x => x.id === id); return r && !recipeLock(r); }); const [id, n] = pick(ok.length ? ok : [['torch', 3]]);
+    else if (type === 'craft') { const ok = [['bridge', 1], ['bomb', 2], ['hpot', 3], ['torch', 3], ['rope', 3], ['pickaxe', 1], ['ckey', 1], ['smoke', 2]].filter(([id]) => { const r = RECIPES.find(x => x.id === id); return r && !recipeLock(r); }); const [id, n] = pick(ok.length ? ok : [['torch', 3]]);
       q.id = id; q.need = n; q.title = 'Craft ' + n + ' ' + ITEMS[id].name.toLowerCase(); q.text = '"My craftsmen have fallen ill. Make ' + n + ' ' + ITEMS[id].name.toLowerCase() + ' for the castle with your own hands."'; q.how = 'Craft them (' + recTxt(id) + ' each) and bring them here'; }
     else if (type === 'hunt') { const el = d >= 40 ? pick(EL_ORDER) : ''; q.el = el; q.need = el ? ri(4, 6) : ri(6, 9); q.title = 'Defeat ' + q.need + ' ' + (el ? ELS[el].n.toLowerCase() + ' ' : '') + 'monsters'; q.text = '"The roads are not safe. Thin out the ' + (el ? ELS[el].n.toLowerCase() + ' creatures' : 'monsters') + ' that prey on my people: defeat ' + q.need + ' of them."'; q.how = el ? 'Only monsters of the ' + ELS[el].n.toLowerCase() + ' element count' : 'Any monster counts'; }
     else { q.need = ri(35, 50); q.title = 'Survey ' + q.need + ' new tiles'; q.text = '"My maps end at the castle walls. Explore ' + q.need + ' new tiles and report what you find."'; q.how = 'Reveal new hexes anywhere in the world'; }
@@ -1452,7 +1450,7 @@
     wall: () => ['Rock wall', ['Something is sealed inside', 'Craft a <b>Bomb</b> (' + recTxt('bomb') + ')', 'Stand next to the wall and use the bomb: gold, items and bricks spill out'], '&#129521;'],
     cave: () => ['A dark cave', ['Craft a <b>Torch</b> (' + recTxt('torch') + ') and use it next to the cave to light it', 'Step onto the lit cave to go inside: a whole underground world', 'Find the cave guardian for <b>space gems</b>, then climb the rope back out'], '&#128294;'],
     boulder: () => ['Boulder', ['Too big to push', 'Craft a <b>Pickaxe</b> (' + recTxt('pickaxe') + ') or strike it with the Lightning spell', 'Ore and gold are often inside'], '&#129704;'],
-    cliff: () => ['Cliff', ['Craft a <b>Ladder</b> (' + recTxt('ladder') + ') and use it next to the cliff', 'From the top you can see far across the land'], '&#9968;'],
+    cliffX: () => ['Cliff', ['Craft a <b>Ladder</b> (' + recTxt('ladder') + ') and use it next to the cliff', 'From the top you can see far across the land'], '&#9968;'],
     lake: () => ['Deep lake', ['Craft a <b>Raft</b> (' + recTxt('raft') + ') to float across, or freeze it with the Frost spell', 'Something glints beneath the surface'], '&#127754;'],
     ice: () => ['Ice block', ['Something is frozen inside', 'Melt it with the <b>Fireball</b> spell, or build a campfire next to it (use wood from your bag)'], '&#129482;'],
     burning: () => ['Fire! Someone is trapped', ['Bring water: fill up at a river and use it next to the flames', 'Or put it out with the Frost spell', 'Rescued travellers reward you with gear and gold'], '&#128293;'],
@@ -5338,8 +5336,14 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
   }
   function renderMenu() {
     if (TEST || !menuOpen) return;
-    const tabs = [['pause', 'Menu'], ['guide', 'How to play'], ['music', 'Music'], ['log', 'Log'], ['export', 'Export game info']];
+    const tabs = [['pause', 'Menu'], ['guide', 'How to play'], ['music', 'Music'], ['log', 'Log'], ['quest', 'Quest'], ['export', 'Export game info']];
     let h = '<h2>MENU</h2><div class="note" style="text-align:center;margin:-6px 0 8px">The game is paused while this is open</div><div style="display:flex;gap:6px;justify-content:center;margin-bottom:8px">' + tabs.map(([k, l]) => '<button class="act' + (menuTab === k ? ' hot' : '') + '" data-mt="' + k + '">' + l + '</button>').join('') + '</div>';
+    if (menuTab === 'quest') {
+      const q = S.quest;
+      if (!q) h += '<div class="note" style="text-align:left">You have no royal quest. Visit the throne room of a castle to ask for one.</div>';
+      else { const [hv, nd, dn] = questProg(q); h += '<div class="rec" style="text-align:left;border-color:' + (dn ? '#7dff8f' : '#ffd23a') + '"><span class="grow"><b style="color:#ffe9a0">&#128081; ' + q.title + '</b><br><span style="font-size:13px">Given by ' + q.giver + '</span><br><span style="font-style:italic">' + q.text + '</span><br>' + q.how + '<br><span style="color:' + (dn ? '#7dff8f' : '#ffd23a') + '">' + (dn ? 'Done! Return to any castle throne for your reward' : 'Progress: ' + hv + ' / ' + nd) + '</span><br><span style="font-size:13px">Reward: ' + q.gold + ' gold, royal gear' + (q.sp ? ', +1 skill point' : '') + (q.gem ? ', a space gem' : '') + '</span></span></div>'; }
+      h += '<div class="note" style="text-align:left;margin-top:6px">Royal quests completed this run: ' + (stats.quests || 0) + '</div>';
+    }
     if (menuTab === 'log') {
       const L = (S.log || []).slice().reverse();
       h += '<div class="note" style="margin:0 0 8px;text-align:left">Everything the game has told you this run, newest first. Steps is how far you had walked at the time.</div><div style="text-align:left;font-size:13px;max-height:52vh;overflow-y:auto;border:1px solid #2b3d31;border-radius:6px;background:#06100a">' +
