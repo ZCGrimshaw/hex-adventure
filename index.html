@@ -366,7 +366,7 @@
     { id: 'pickaxe', needs: { wood: 1, iron: 2 }, skill: ['artisan', 1] },
     { id: 'raft', needs: { wood: 3, rope: 1 }, skill: ['artisan', 2] },
     { id: 'ckey', needs: { crystal: 3 }, skill: ['artisan', 2] },
-    { id: 'beacon', needs: { crystal: 4 } },
+    { id: 'beacon', needs: { crystal: 4 }, unl: 'warp' },
     { id: 'pack', needs: { hide: 3, rope: 1 }, skill: ['artisan', 3] },
     { id: 'mpot', needs: { water: 1, crystal: 1 }, skill: ['alchemy', 1] },
     { id: 'smoke', needs: { flint: 1, wood: 1, vine: 1 }, skill: ['alchemy', 1] },
@@ -805,7 +805,7 @@
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 103;
+  const BUILD = 104;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -2077,7 +2077,7 @@
   // ---------- crafting ----------
   const recipeKnown = (r) => P.known[r.id] || Object.keys(r.needs).every(k => P.seen[k]);
   const recipeHinted = (r) => recipeKnown(r) || Object.keys(r.needs).some(k => P.seen[k]);
-  const recipeLock = (r) => r.tiles && S.revealed < r.tiles ? 'tile ' + r.tiles + ' (you are at ' + S.revealed + ')' : r.skill && sk(r.skill[0]) < r.skill[1] ? SKILLS.find(x => x.id === r.skill[0]).name + ' skill rank ' + r.skill[1] : '';
+  const recipeLock = (r) => r.unl && !unlocked(r.unl) ? 'a higher enlightenment' : r.tiles && S.revealed < r.tiles ? 'tile ' + r.tiles + ' (you are at ' + S.revealed + ')' : r.skill && sk(r.skill[0]) < r.skill[1] ? SKILLS.find(x => x.id === r.skill[0]).name + ' skill rank ' + r.skill[1] : '';
   const stashReach = () => atShrine();
   const have = (k, withS) => AMMO[k] ? ammo(k) : countOf(k, withS);
   function craftCheck(r) {
