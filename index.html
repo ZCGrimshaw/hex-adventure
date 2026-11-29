@@ -258,6 +258,7 @@
 <div id="warpBar" class="ui"><span>Choose a shrine to warp to <b>(costs 1 crystal)</b></span><button class="act" id="warpCancel">Cancel</button></div>
 <div id="skillAlert" class="modal"><div class="bx" id="skillAlertBox" style="width:min(420px,94vw);text-align:center;border-color:#ffd23a"></div></div>
 <div id="hireAsk" class="modal"><div class="bx" id="hireBox" style="width:min(460px,94vw);text-align:center;border-color:#ffd23a"></div></div>
+<div id="choir" class="modal"><div class="bx" id="choirBox" style="width:min(560px,95vw);text-align:center;border-color:#9ae8ff"></div></div>
 <div id="cheer" class="modal" style="z-index:28"><div class="bx" id="cheerBox" style="width:min(520px,94vw);text-align:center;border-color:#ffd23a"></div></div>
 <div id="infl" class="modal"><div class="bx" id="inflBox" style="width:min(600px,95vw);border-color:#7dff8f"></div></div>
 <div id="plate" class="modal"><div class="bx" id="plateBox" style="width:min(680px,95vw);border-color:#c8d0e0"></div></div>
@@ -789,7 +790,7 @@
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 98;
+  const BUILD = 99;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -1044,17 +1045,17 @@
   }
   function exitCave(silent, collapse) {
     const c = S.cave; if (!c) return;
-    const caveTiles = tiles, caveMons = mons, keep = c.realm || c.town ? 1 : collapse ? 0 : keepVisits();
+    const caveTiles = tiles, caveMons = mons, keep = c.used ? 0 : c.realm || c.town ? 1 : collapse ? 0 : keepVisits();
     tiles = c.saved.tiles; mons = c.saved.mons; particles = [];
     const ent = tiles.get(key(c.entrance.q, c.entrance.r)), ek = c.realm ? 'realm' : key(c.entrance.q, c.entrance.r); S.caves = S.caves || {};
     if (ent && keep > 0) { delete c.saved; S.caves[ek] = { c, tiles: caveTiles, mons: caveMons }; ent.visits = c.realm || c.town ? 0 : keep; }
-    else { delete S.caves[ek]; if (ent) { ent.visits = 0; if (!c.realm) ent.type = 'cavedone'; } }
+    else { delete S.caves[ek]; if (ent) { ent.visits = 0; if (!c.realm) ent.type = c.room === 'crystal' ? 'rubble' : 'cavedone'; } }
     for (const h of c.petHomes) { const ht = stayTile(h.q, h.r); if (ht) { ht.type = 'bearfriend'; ht.animal = h.kind || 'bear'; ht.petLvl = h.lvl || 1; } }
     S.cave = null;
     guy.q = c.entrance.q; guy.r = c.entrance.r; const w = toWorld(guy.q, guy.r); guy.x = w.x; guy.y = w.y; guy.mv = null; guy.target = null; guy.pending = null; guy.prev = null;
     if (pet) { pet.q = guy.q; pet.r = guy.r; pet.x = w.x - 10; pet.y = w.y; }
     cam.x = w.x; cam.y = w.y - 10; flash = .6; lockDirty = true;
-    if (!silent) toast(c.town ? 'You leave ' + c.name + '. It will be here when you come back.' : keep > 0 ? 'You climb back into the light. The ' + (c.realm ? 'gate' : 'cave') + ' stays open for ' + keep + ' more visit' + (keep === 1 ? '' : 's') + '.' : c.realm ? 'You step back to the shrine. The realm waits for your return.' : 'You climb back into the light. The cave rumbles and collapses behind you.');
+    if (!silent) toast(c.used ? 'You step out, and the crystal archway shatters into glittering dust behind you.' : c.town ? 'You leave ' + c.name + '. It will be here when you come back.' : keep > 0 ? 'You climb back into the light. The ' + (c.realm ? 'gate' : 'cave') + ' stays open for ' + keep + ' more visit' + (keep === 1 ? '' : 's') + '.' : c.realm ? 'You step back to the shrine. The realm waits for your return.' : 'You climb back into the light. The cave rumbles and collapses behind you.');
     hudDirty = true;
   }
   // ---------- towns: a safe little village you step into like a cave. It stays put, and its shops restock as you travel ----------
@@ -1093,15 +1094,20 @@
       default: return [];
     }
   }
-  function restockTown(c) { for (const t of tiles.values()) if (TOWNB[t.type] && t.type !== 'smith') t.stock = townStock(t.type, c.d + Math.max(0, S.revealed - c.d) * .6); c.stockAt = S.revealed; }
+  function restockTown(c) { for (const t of tiles.values()) if (TOWNB[t.type] && t.type !== 'smith') t.stock = roomStock(t.type, c.d + Math.max(0, S.revealed - c.d) * .6); c.stockAt = S.revealed; }
   function townReveal(q, r) {
     const c = S.cave, k = key(q, r), type = c.plan && c.plan[k]; if (!type || tiles.has(k)) return null;
     const t = { q, r, type, born: gt, phase: 0, loot: [], town: true };
     if (type === 'road' && rnd() < .4) t.lamp = 1;
-    if (TOWNB[type] && type !== 'smith') t.stock = townStock(type, c.d + Math.max(0, S.revealed - c.d) * .6);
+    if (TOWNB[type] && type !== 'smith') t.stock = roomStock(type, c.d + Math.max(0, S.revealed - c.d) * .6);
+    if (type === 'chest') { t.safe = true; t.rich = true; t.vault = true; }
+    if (type === 'crystal') t.units = 2;
+    if (c.room) t.room = c.room;
     tiles.set(k, t); lockDirty = true;
     const w = toWorld(q, r); burst(w.x, w.y, 10, ['#ffe9a0', '#ffffff', '#c4b294'], 40, -20);
-    if (TOWNB[type]) toast('The ' + TOWNB[type].n + (type === 'fortune' ? ' waits in a quiet corner of town...' : '. Step onto it to go inside'));
+    if (c.room === 'vault' && TOWNB[type]) toast('A ghostly shopkeeper looks up from the counter: "A customer! After all these centuries! Everything is 30% off!"');
+    else if (type === 'choir') toast('A ring of singing crystals. Step onto them and they will sing for you');
+    else if (TOWNB[type]) toast('The ' + TOWNB[type].n + (type === 'fortune' ? ' waits in a quiet corner of town...' : '. Step onto it to go inside'));
     hudDirty = true; saveSoon(); return t;
   }
   function enterTown(t) {
@@ -1126,6 +1132,70 @@
     guy.q = 0; guy.r = 0; guy.x = 0; guy.y = 0; guy.mv = null; guy.target = null; guy.pending = null; guy.prev = null;
     if (pet) { pet.q = 0; pet.r = 0; pet.x = -10; pet.y = 0; }
     cam.x = 0; cam.y = -10; flash = .4; bagSel = null; lockDirty = true; hudDirty = true;
+  }
+  // ---------- hidden rooms behind old doors (vaults) and crystal doors ----------
+  const VAULT_SHOPS = ['store', 'spellshop', 'enchanter', 'alchemist', 'stable', 'fletcher', 'jeweler', 'inn', 'fence'];
+  function roomStock(type, d) { const st = townStock(type, d); if (S.cave && S.cave.room === 'vault') for (const x of st) x.price = Math.max(1, Math.round(x.price * .7)); return st; }
+  function enterRoom(t, kind) {
+    S.caves = S.caves || {}; const k = key(t.q, t.r), old = S.caves[k]; let c;
+    if (old) {
+      delete S.caves[k]; c = old.c; c.entrance = { q: t.q, r: t.r }; c.saved = { tiles, mons }; S.cave = c; tiles = old.tiles; mons = old.mons; particles = [];
+      if (c.room === 'vault' && S.revealed - (c.stockAt || 0) >= 30) { restockTown(c); toast('The ghostly shopkeeper has dusted off some new wares.'); } else toast('You return to ' + c.name + '.');
+    } else {
+      const shop = pick(VAULT_SHOPS);
+      c = { town: true, room: kind, name: kind === 'vault' ? 'the Old Vault' : 'the Crystal Chamber', entrance: { q: t.q, r: t.r }, saved: { tiles, mons }, d: S.revealed, n: 0, max: 0, guardAt: 0, guard: null, petHomes: [], braced: 0, realm: false, stockAt: S.revealed };
+      c.plan = kind === 'vault' ? { [key(1, 0)]: 'vfloor', [key(2, 0)]: 'vfloor', [key(2, -1)]: 'chest', [key(3, 0)]: shop } : { [key(1, 0)]: 'xfloor', [key(2, 0)]: 'xfloor', [key(2, -1)]: 'crystal', [key(3, 0)]: 'choir' };
+      S.cave = c; tiles = new Map(); mons = new Map(); particles = [];
+      tiles.set(key(0, 0), { q: 0, r: 0, type: 'towngate', born: gt, phase: 0, loot: [], town: true, room: kind });
+      toast(kind === 'vault' ? 'Dust and cobwebs... and a lantern burning in the dark. Someone has been waiting here a very long time.' : 'The air hums. Crystals all around you are singing softly, as if they know you are here.');
+    }
+    guy.q = 0; guy.r = 0; guy.x = 0; guy.y = 0; guy.mv = null; guy.target = null; guy.pending = null; guy.prev = null;
+    if (pet) { pet.q = 0; pet.r = 0; pet.x = -10; pet.y = 0; }
+    cam.x = 0; cam.y = -10; flash = .4; bagSel = null; lockDirty = true; hudDirty = true;
+  }
+  // ---------- the crystal choir: repeat the song the crystals sing. The better you do, the bigger the blessing ----------
+  let choirOpen = false, CH = null, chAud = null;
+  const CHC = [['#ff8a2a', 392], ['#8ae0ff', 494], ['#ffe14a', 587], ['#d0a868', 659]];
+  function chTone(i) {
+    if (!Mus.on) return; try { if (!chAud) chAud = Mus.ctx || new (window.AudioContext || window.webkitAudioContext)(); const a = chAud, o = a.createOscillator(), g = a.createGain(), t0 = a.currentTime;
+      o.type = 'triangle'; o.frequency.value = CHC[i][1]; g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.12 * Mus.vol, t0 + .02); g.gain.exponentialRampToValueAtTime(.001, t0 + .5); o.connect(g); g.connect(a.destination); o.start(t0); o.stop(t0 + .55); } catch (_) {}
+  }
+  function openChoir(t) { if (TEST || B || !S.cave || S.cave.used) return; choirOpen = true; springOpen = true; CH = { t, seq: [], i: 0, round: 0, phase: 'ready' }; $('choir').style.display = 'flex'; renderChoir('Five songs, each one longer than the last. Watch the crystals light up, then touch them in the same order. One wrong note and the song ends.'); }
+  function renderChoir(msg) {
+    const lit = CH && CH.lit;
+    $('choirBox').innerHTML = '<h2 style="color:#9ae8ff;letter-spacing:3px">THE CRYSTAL CHOIR</h2><div class="note" style="margin:0 0 6px">' + msg + '</div>' +
+      '<div style="font-size:15px;margin-bottom:8px">Song <b>' + Math.min(5, CH.round + 1) + '</b> of 5 &middot; ' + (CH.phase === 'show' ? '<b style="color:#ffe9a0">Listen...</b>' : CH.phase === 'input' ? '<b style="color:#7dff8f">Your turn: ' + CH.i + ' / ' + CH.seq.length + '</b>' : '&nbsp;') + '</div>' +
+      '<div style="display:flex;gap:14px;justify-content:center;margin:10px 0">' + CHC.map(([c], i) => '<div class="chx" data-ch="' + i + '" style="width:86px;height:120px;cursor:pointer;clip-path:polygon(50% 0,100% 30%,82% 100%,18% 100%,0 30%);background:' + (lit === i ? '#ffffff' : c) + ';opacity:' + (lit === i ? 1 : .55) + ';box-shadow:0 0 30px ' + c + ';transition:opacity .08s"></div>').join('') + '</div>' +
+      (CH.phase === 'ready' ? '<button class="act hot" id="chGo" style="font-size:16px">Begin the song</button>' : '') + (CH.phase === 'done' ? '<button class="act hot" id="chEnd" style="font-size:16px">Receive your blessing</button>' : '');
+  }
+  function chShow() {
+    CH.phase = 'show'; CH.i = 0; CH.seq.push(Math.floor(rnd() * 4)); if (CH.seq.length < 3) { CH.seq.push(Math.floor(rnd() * 4)); CH.seq.push(Math.floor(rnd() * 4)); }
+    let k = 0; renderChoir('Listen closely...'); const sp = Math.max(330, 560 - CH.round * 45);
+    const step = () => { if (!choirOpen) return; if (k >= CH.seq.length) { CH.lit = null; CH.phase = 'input'; return renderChoir('Now sing it back: touch the crystals in the same order.'); }
+      CH.lit = CH.seq[k]; chTone(CH.seq[k]); renderChoir('Listen closely...'); setTimeout(() => { CH.lit = null; renderChoir('Listen closely...'); k++; setTimeout(step, 160); }, sp); };
+    setTimeout(step, 600);
+  }
+  function chPress(i) {
+    if (!CH || CH.phase !== 'input') return; CH.lit = i; chTone(i); const ok = CH.seq[CH.i] === i; CH.i++;
+    setTimeout(() => { if (CH) { CH.lit = null; if (CH.phase === 'input') renderChoir('Now sing it back: touch the crystals in the same order.'); } }, 180);
+    if (!ok) { CH.phase = 'done'; return renderChoir(CH.round ? 'A sour note! The crystals fall quiet... but they heard you sing ' + CH.round + ' song' + (CH.round > 1 ? 's' : '') + ' true.' : 'A sour note! The crystals fall quiet, but they still smile on you.'); }
+    if (CH.i >= CH.seq.length) { CH.round++; if (CH.round >= 5) { CH.phase = 'done'; return renderChoir('PERFECT HARMONY! Every crystal in the chamber blazes with light!'); } CH.phase = 'wait'; renderChoir('Beautiful! The crystals ring with joy. Next song...'); setTimeout(chShow, 900); }
+    else renderChoir('Now sing it back: touch the crystals in the same order.');
+  }
+  const BLESS = [
+    { n: 'A Gentle Hum', hp: 4, atk: 0, sp: 0, ess: 0, say: 'The crystals hum kindly at you anyway' },
+    { n: 'The Crystal Warmth', hp: 6, atk: 0, sp: 0, ess: 0, say: 'A warm glow settles in your chest' },
+    { n: 'Song of the Shard', hp: 8, atk: 1, sp: 0, ess: 0, say: 'Your arm tingles with crystal strength' },
+    { n: 'Chorus of Light', hp: 10, atk: 2, sp: 0, ess: 0, say: 'Light pours through you like a river' },
+    { n: 'The Starsinger\'s Gift', hp: 12, atk: 2, sp: 1, ess: 0, say: 'You understand things you never knew before' },
+    { n: 'PERFECT HARMONY', hp: 15, atk: 3, sp: 2, ess: 2, say: 'The whole chamber sings your name. Legends will be told of this' }];
+  function endChoir() {
+    const sc = CH ? Math.min(5, CH.round) : 0, b = BLESS[sc], t = CH && CH.t;
+    P.bHp += b.hp; P.hp = Math.min(maxHP(), P.hp + b.hp); P.bAtk += b.atk; P.sp += b.sp; if (b.ess) for (const e of EL_ORDER) P.ess[e] = (P.ess[e] || 0) + b.ess;
+    if (S.cave) S.cave.used = true; if (t) t.type = 'choirdone'; stats.puzzles++;
+    choirOpen = false; springOpen = false; CH = null; $('choir').style.display = 'none'; hudDirty = true; flash = .5;
+    const w = toWorld(guy.q, guy.r); burst(w.x, w.y - 16, 40, ['#7ae8ff', '#ffffff', '#e07aff', '#ffe14a'], 70, -40, 20);
+    cheer('bless', 'Blessing: ' + b.n, [b.say, 'Songs sung true: ' + sc + ' of 5', '+' + b.hp + ' max health, for the rest of your run', ...(b.atk ? ['+' + b.atk + ' attack, for good'] : []), ...(b.sp ? ['+' + b.sp + ' skill point' + (b.sp > 1 ? 's' : '')] : []), ...(b.ess ? ['+' + b.ess + ' essence of every element'] : []), 'The crystals dim. When you leave, the door will close forever'], '&#128142;');
   }
   // ---------- enchanter: give the equipped weapon an element (costs essence and gold) ----------
   const ROMAN = ['', 'I', 'II', 'III'];
@@ -1304,8 +1374,8 @@
     bear: () => ['A hungry animal', ['Do not fight it: it is a friend waiting to happen', 'Feed it a fish or meat from your bag while standing next to it', 'A happy animal may follow you and fight by your side'], '&#128059;'],
     mystery: () => ['A mystery hex', ['Step on it to find out what it holds', 'It might be a hidden spring, a blessing, treasure, gold, a rune... or something with teeth'], '&#10067;'],
     rune: () => ['Rune stone', ['Your first rune stone gives you a <b>spell book</b>', 'Every one after that gives a spell point to spend at a spell shop'], '&#128302;'],
-    vault: () => ['Locked vault', ['Rich treasure waits inside', 'It needs an <b>old key</b>: elites, cave guardians and bosses sometimes carry one'], '&#128274;'],
-    cdoor: () => ['Crystal door', ['Legendary treasure lies behind it', 'Craft a <b>Crystal key</b> (' + recTxt('ckey') + ') and use it next to the door'], '&#128142;'],
+    vault: () => ['An old door', ['It leads somewhere... but it is locked tight', 'It needs an <b>old key</b>: elites, cave guardians and bosses sometimes carry one', 'Whatever is down there has been waiting a long time'], '&#128274;'],
+    cdoor: () => ['Crystal door', ['If you listen closely, something behind it is singing', 'Craft a <b>Crystal key</b> (' + recTxt('ckey') + ') and use it next to the door'], '&#128142;'],
     town: () => ['A town!', ['Step onto it to go inside: no monster will follow you there', 'Shops, a blacksmith, an enchanter and a fortune teller (who only works for space gems)', 'Inside, the streets reveal themselves one hex at a time as you walk'], '&#127968;'],
     merchant: () => ['A travelling merchant', ['Step onto the tent to trade', 'Buy supplies and gear, sell what you do not need, and spend spell points'], '&#9978;'],
     shrine: () => ['A shrine', ['Walk onto it to save your checkpoint: fall in battle and you return here', 'Store items in your stash, rest, and choose your spells', 'Monsters cannot attack you while you stand on it'], '&#9961;'],
@@ -1584,8 +1654,11 @@
     }
     if (t.type === 'hireling' && t.hire) { const hh = t.hire; A.push({ label: 'Talk to ' + hh.name, sub: hh.cls + ' · HP ' + hh.max + ' ATK ' + hh.atk + ' DEF ' + hh.def + ' · ' + hh.rate + ' gold per tile', hot: true, off: P.hire && 'You already employ ' + P.hire.name, run() { askHire('new', t); } }); }
     if (t.type === 'smith') A.push({ label: 'Visit the blacksmith', sub: 'reforge gear: up to +' + upCap() + ' each', hot: true, off: t.town && !unlocked('smith') && 'The smith takes no work yet: ' + lockMsg('smith').toLowerCase(), run() { openSmith(); } });
+    if (t.type === 'vaultopen') A.push({ label: 'Go down into the vault', sub: S.caves && S.caves[key(t.q, t.r)] ? 'the ghostly shop is still open' : 'what lies below?', hot: true, run() { enterRoom(t, 'vault'); } });
+    if (t.type === 'cdooropen') A.push({ label: 'Step through the crystal archway', sub: 'the crystals are singing', hot: true, run() { enterRoom(t, 'crystal'); } });
+    if (t.type === 'choir' && S.cave && !S.cave.used) A.push({ label: 'Sing with the crystals', sub: 'a little game: the better you sing, the bigger the blessing', hot: true, run() { openChoir(t); } });
     if (t.type === 'town') A.push({ label: 'Enter ' + (S.caves && S.caves[key(t.q, t.r)] ? S.caves[key(t.q, t.r)].c.name : t.tn || 'the town'), sub: 'shops, a blacksmith and an enchanter · safe from monsters', hot: true, run() { enterTown(t); } });
-    if (t.type === 'towngate' && S.cave && S.cave.town) A.push({ label: 'Leave ' + S.cave.name, sub: 'the town stays here for your return', hot: true, run() { exitCave(); } });
+    if (t.type === 'towngate' && S.cave && S.cave.town) A.push({ label: 'Leave ' + S.cave.name, sub: S.cave.used ? 'the archway will close forever' : S.cave.room ? 'it stays open for your return' : 'the town stays here for your return', hot: true, run() { exitCave(); } });
     if (TOWNB[t.type] && t.type !== 'smith') A.push({ label: 'Visit the ' + TOWNB[t.type].n.toLowerCase(), sub: TOWNB[t.type].tip.replace(/^[^:]+: /, ''), hot: true, run() { openShop(); } });
     if (t.type === 'merchant') A.push({ label: 'Open shop', sub: t.stock.length + ' for sale · sell your spare items', hot: true, run() { openShop(); } });
     const gearL = t.loot.filter(x => x.kind === 'gear'), gearN = gearL.length, gp = (g) => { const cur = g.slot === 'ring' ? (gpower(P.eq.ring1) <= gpower(P.eq.ring2) ? P.eq.ring1 : P.eq.ring2) : P.eq[g.slot]; return gpower(g) - gpower(cur); };
@@ -1993,7 +2066,7 @@
     }
     if (id === 'key') { const v = near('vault');
       O.push({ label: 'Use: unlock vault', sub: 'opens a locked vault', better: !!v, off: !v && 'Stand next to a locked vault', run() {
-        spend(); v.type = 'chest'; v.safe = true; v.rich = true; v.vault = true; stats.puzzles++; toast('Click! The vault door swings open. Step inside!'); } }); }
+        spend(); v.type = 'vaultopen'; stats.puzzles++; flash = .2; toast('Click! The old door groans open. A stairway leads down into the dark. Step onto it to go inside'); } }); }
     if (id === 'rebirth') O.push({ label: 'Use: drink the Draught of Rebirth', sub: 'refund every skill point in your tree', better: !respecBlock(), off: respecBlock(), run() { spend(); respecSkills(); toast('Your skills dissolve and all your points return (press K)'); } });
     if (id === 'bow') { const A2 = [['arrow', 'an arrow'], ['farrow', 'a fire arrow'], ['iarrow', 'an ice arrow'], ['parrow', 'a poison arrow']];
       for (const [k, nm] of A2) if (ammo(k) || k === 'arrow') O.push({ label: 'Shoot ' + nm, sub: ammo(k) + ' in your quiver · range ' + BOWR, better: ammo(k) > 0, off: !ammo(k) ? 'No ' + ITEMS[k].name.toLowerCase() + ': craft them (wood + flint makes 5)' : atShrine() && 'You cannot shoot from a shrine', run() { aim = 'a:' + k; hudDirty = true; toast('Aim: click a monster within ' + BOWR + ' hexes. Right-click or Esc to cancel'); } }); }
@@ -2010,10 +2083,10 @@
         l.loot.push({ kind: 'item', id: 'crystal' }); l.loot.push(randItem(d)); if (rnd() < .6) l.loot.push(makeGear(d, 1));
         toast('The raft floats out. A sunken chest bobs up! (+' + g + ' gold)'); } }); }
     if (id === 'ckey') { const c = near('cdoor');
-      O.push({ label: 'Use: open crystal door', sub: 'legendary treasure', better: !!c, off: !c && 'Stand next to a crystal door', run() {
-        spend(); c.type = 'chest'; c.safe = true; c.rich = true; c.legend = true; stats.puzzles++; flash = .4;
+      O.push({ label: 'Use: open crystal door', sub: 'something wondrous waits beyond', better: !!c, off: !c && 'Stand next to a crystal door', run() {
+        spend(); c.type = 'cdooropen'; stats.puzzles++; flash = .4;
         const p = toWorld(c.q, c.r); burst(p.x, p.y - 10, 40, ['#7ae8ff', '#ffffff', '#c8b8ff'], 70, -40, 20);
-        toast('The crystal door dissolves into light. Legendary treasure awaits!'); } }); }
+        toast('The crystal door melts into a shimmering archway. You can hear... singing? Step onto it to go through'); } }); }
     if (id === 'stone') { const w = P.eq.weapon;
       O.push({ label: 'Use: sharpen weapon', sub: w ? '+1 ATK to ' + w.name + ' (' + (w.sharp || 0) + '/' + upCap() + ')' : '', off: (!w && 'You have no weapon') || ((w.sharp || 0) >= upCap() && 'It is as sharp as it gets for now (more at the next 100-tile milestone)'),
         run() { spend(); w.atk++; w.sharp = (w.sharp || 0) + 1; toast(w.name + ' sharpened: ATK +' + w.atk); } }); }
@@ -2632,7 +2705,10 @@
       case 'stone': case 'wall': case 'vault': case 'boulder': case 'ore': case 'flint': case 'cave': case 'cavelit': case 'cliff': case 'cliffup': return 'stone';
       case 'merchant': case 'rubble': return 'dirt';
       case 'smith': return t.town ? 'cobble' : 'dirt';
-      case 'road': case 'towngate': return 'cobble';
+      case 'road': return 'cobble';
+      case 'towngate': return t.room === 'crystal' ? 'crys' : t.room ? 'stone' : 'cobble';
+      case 'vfloor': case 'vaultopen': return 'stone';
+      case 'xfloor': case 'choir': case 'choirdone': case 'cdooropen': return 'crys';
       case 'town': return 'grass';
       case 'hireling': return 'grass';
       case 'trap': return t.sprung ? 'dirt' : 'grass';
@@ -2646,7 +2722,7 @@
       case 'cfloor': case 'stalag': case 'shrooms': case 'bones': case 'bonesdone': case 'den': case 'dendone': case 'caveexit': case 'gemvein': return 'cave';
       case 'cavedone': return 'stone';
       case 'sigil': case 'brazier': return 'stone';
-      default: return TOWNB[t.type] ? 'cobble' : t.cave ? 'cave' : t.ash ? 'burnt' : 'grass';
+      default: return TOWNB[t.type] ? (t.room ? 'stone' : 'cobble') : t.type === 'chest' && t.room ? 'stone' : t.type === 'crystal' && t.room ? 'crys' : t.cave ? 'cave' : t.ash ? 'burnt' : 'grass';
     }
   };
   const varOf = (t) => Math.floor(hash(t.q * 7.13 + t.r * 13.7) * 4);
@@ -2938,6 +3014,11 @@
         px(cx - 17, cy - 1, 3, 3, '#7a7a90'); px(cx + 14, cy, 3, 3, '#7a7a90'); } break;
       case 'wall': ob('wall', 34, 28, 17, 26, fWall, cx, cy + 3); if (Math.floor(gt * 2) % 4 === 0) px(cx + 1, cy - 12, 1, 1, '#ffe14a'); break;
       case 'vault': ob('vault', 32, 30, 16, 27, fVault, cx, cy + 3); glow(cx, cy - 8, 12, '#ffd23a', .2 + .15 * Math.sin(gt * 4)); break;
+      case 'vaultopen': ob('vault', 32, 30, 16, 27, fVault, cx, cy + 3); ell(cx, cy - 8, 6, 8, '#06040a'); glow(cx, cy - 8, 16, '#ffb04a', .35 + .1 * Math.sin(gt * 2)); tlabels.push(['Old vault', cx, cy + 10, '#ffe9a0', .65]); break;
+      case 'cdooropen': ob('cdoor', 34, 32, 17, 29, fCdoor, cx, cy + 3); glow(cx, cy - 12, 34, '#bff4ff', .6 + .25 * Math.sin(gt * 3)); if (Math.floor(gt * 4) % 3 === 0) px(cx - 6 + Math.floor(hash(Math.floor(gt * 4)) * 12), cy - 22 + Math.floor(hash(Math.floor(gt * 4) + 3) * 14), 1, 1, '#ffffff'); tlabels.push(['Crystal archway', cx, cy + 10, '#bff4ff', .65]); break;
+      case 'choir': ob('crys2', 30, 22, 15, 18, fCrystals(2), cx - 8, cy + 2); ob('crys2', 30, 22, 15, 18, fCrystals(2), cx + 9, cy + 5); glow(cx, cy - 8, 30, ['#ff8a2a', '#8ae0ff', '#ffe14a', '#e07aff'][Math.floor(gt * 1.5) % 4], .55); tlabels.push(['Singing crystals', cx, cy + 12, '#bff4ff', .65]); break;
+      case 'choirdone': ob('crys1', 30, 22, 15, 18, fCrystals(1), cx, cy + 3); break;
+      case 'vfloor': case 'xfloor': if (hash(t.q * 7 + t.r) > .5) ob(ty === 'xfloor' ? 'crys1' : 'bones', ty === 'xfloor' ? 30 : 32, ty === 'xfloor' ? 22 : 14, ty === 'xfloor' ? 15 : 16, ty === 'xfloor' ? 18 : 8, ty === 'xfloor' ? fCrystals(1) : fBones, cx + 10, cy + 4); break;
       case 'ice': ob('ice', 32, 28, 15, 25, fIce, cx, cy + 3); glow(cx, cy - 10, 18, '#a0e8ff', .25); if (Math.floor(gt * 3) % 4 === 0) px(cx + 7, cy - 18, 1, 1, '#ffffff'); break;
       case 'chasm': case 'bridge': ob('chasm' + vr, 50, 30, 25, 15, fChasm(vr), cx, cy, false);
         for (let i = 0; i < 4; i++) if (Math.floor(gt * 2 + i * 3) % 5) px(cx - 10 + hash(i + t.q) * 20, cy + 1 + hash(i + t.r + 4) * 5, 1, 1, '#6a6a8a');
@@ -3852,7 +3933,8 @@
     cliffup: 'Clifftop lookout', lake: 'Deep lake: needs a raft', lakeraft: 'Your raft on the lake', cdoor: 'Crystal door: needs a crystal key', rubble: 'Rubble', lakeice: 'Frozen lake: safe to walk on', cfloor: 'Cave floor', stalag: 'Stalagmites', shrooms: 'Glowcap mushrooms: food', pool: 'Underground pool: water and blind fish', bones: 'Remains of a lost explorer', bonesdone: 'Searched remains',
     gemvein: 'SPACE GEM vein! A pickaxe makes mining it safe', den: 'Guardian den', dendone: 'The guardian\'s empty den', caveexit: 'Rope back to the surface', cavedone: 'A collapsed cave', cavelit: 'Lit cave entrance: step on it to go inside',
     lair: 'Boss lair', lairdone: 'A conquered lair', sigil: 'Sigil stone', brazier: 'Boss brazier: light it with a torch or wood + flint' };
-  Object.assign(TIPS, { town: 'A town: step inside to shop, reforge, enchant and have your fortune told. Safe from monsters', towngate: 'Town gate: leave the town', road: 'Town street' }); for (const k in TOWNB) if (k !== 'smith') TIPS[k] = TOWNB[k].tip;
+  Object.assign(TIPS, { vaultopen: 'An open vault door: stairs lead down to a hidden room', cdooropen: 'A crystal archway: a singing chamber lies beyond', choir: 'Singing crystals: sing their song for a blessing', choirdone: 'The crystals have gone quiet', vfloor: 'Old flagstones', xfloor: 'Crystal floor',
+    town: 'A town: step inside to shop, reforge, enchant and have your fortune told. Safe from monsters', towngate: 'Town gate: leave the town', road: 'Town street' }); for (const k in TOWNB) if (k !== 'smith') TIPS[k] = TOWNB[k].tip;
   let lastTip = '';
   Object.assign(TIPS, { hireling: 'Traveller for hire: fights beside you for wages', smith: 'Blacksmith: spend gold to reforge your gear' });
   function setTip(s) { if (s !== lastTip) { lastTip = s; $('tipText').textContent = s; $('tipText').style.display = s ? 'inline' : 'none'; } }
@@ -4163,7 +4245,7 @@
       (pet ? '<div class="call bear"><b>' + petName().replace(/^./, c => c.toUpperCase()) + ' buddy</b> · HP ' + pet.hp + ' / ' + pet.max + '</div>' : '') +
       (P.charm ? '<div class="call bear"><b>\u2665 ' + P.charm.name + '</b> (charmed) · HP ' + P.charm.hp + ' / ' + P.charm.max + '<br>' + Math.max(0, P.charm.left) + ' tiles of charm left</div>' : '') +
       (P.hire ? '<div class="call bear"><b>' + P.hire.name + '</b> (' + P.hire.cls + ') · HP ' + P.hire.hp + ' / ' + P.hire.max + '<br>' + Math.max(0, P.hire.left) + ' tiles of wages left</div>' : '');
-    if (S.cave && S.cave.town) st += '<div class="call cave"><b>IN ' + S.cave.name.toUpperCase() + '</b><br>Walk onto a building to visit it. Leave by the town gate.</div>';
+    if (S.cave && S.cave.town) st += '<div class="call cave"><b>IN ' + S.cave.name.toUpperCase() + '</b><br>' + (S.cave.room === 'vault' ? 'A forgotten shop deep below. Leave the way you came.' : S.cave.room ? 'The crystals are listening. Leave the way you came.' : 'Walk onto a building to visit it. Leave by the town gate.') + '</div>';
     else if (S.cave) st += '<div class="call cave"><b>' + (S.cave.realm ? 'IN THE HIGHER REALM' : 'IN A CAVE') + '</b> · ' + S.cave.n + ' / ' + S.cave.max + ' explored<br>' + (S.cave.guard ? (mons.has(key(S.cave.guard.q, S.cave.guard.r)) ? 'Guardian: ' + S.cave.guard.name + ' (Lv ' + S.cave.guard.L + ')' : 'Guardian defeated!') : 'The guardian hides deeper...') + '<br>' + (S.cave.realm ? 'Return through the gate to leave' : 'Climb the rope to leave') + (!S.cave.realm && keepVisits() ? ' · held open: ' + keepVisits() + ' visit' + (keepVisits() === 1 ? '' : 's') : '') + '</div>';
     else if (S.boss) st += '<div class="call boss"><b>BOSS: ' + S.boss.m.name + '</b><br>' + gateText() + '<br><span class="mist">' + (mistCap() ? 'The mist has closed in. Beat the boss to explore on' : 'Mist closes in at tile ' + S.boss.cap) + '</span></div>';
     else st += '<div class="call dim">Next boss around tile ' + S.nextBoss + '</div>';
@@ -4218,7 +4300,7 @@
     }
     if (!S.cave) for (const t of tiles.values()) for (const [a, b] of DIRS) if (!tiles.has(key(t.q + a, t.r + b))) { const p = toWorld(t.q + a, t.r + b), x = Math.round(ox + (p.x - guy.x) * k), y = Math.round(oy + (p.y - guy.y) * k / SQ * .62); g.fillStyle = mistCap() ? '#3a1a5a' : '#1a3a24'; g.fillRect(x - 2, y - 2, 4, 4); }
     g.fillStyle = '#000'; g.fillRect(ox - 4, oy - 4, 8, 8); g.fillStyle = Math.floor(gt * 3) % 2 ? '#ffffff' : '#ffe14a'; g.fillRect(ox - 3, oy - 3, 6, 6);
-    g.fillStyle = '#8fa898'; g.font = 'bold 10px Verdana'; g.fillText(S.cave ? (S.cave.town ? 'TOWN' : 'CAVE') : 'MAP', 5, 12);
+    g.fillStyle = '#8fa898'; g.font = 'bold 10px Verdana'; g.fillText(S.cave ? (S.cave.room ? 'ROOM' : S.cave.town ? 'TOWN' : 'CAVE') : 'MAP', 5, 12);
   }
   if (!TEST) {
     $('actions').onclick = (e) => { if (warpMode) return; const b = e.target.closest('[data-a]'); if (b) runAction(renderHud.A[+b.dataset.a]); };
@@ -5528,6 +5610,7 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
     h += '<div style="text-align:center;margin-top:10px"><button class="act" id="plClose">Done</button></div>';
     $('plateBox').innerHTML = h;
   }
+  if (!TEST) $('choirBox').onclick = (e) => { if (e.target.closest('#chGo')) { CH.round = 0; CH.seq = []; return chShow(); } if (e.target.closest('#chEnd')) return endChoir(); const c = e.target.closest('[data-ch]'); if (c) chPress(+c.dataset.ch); };
   if (!TEST) $('cheerBox').onclick = (e) => { if (e.target.closest('#cheerOk')) closeCheer(); };
   if (!TEST) $('inflBox').onclick = (e) => { if (e.target.closest('#infClose')) return closeInfl(); const b = e.target.closest('[data-inf]'); if (!b || b.classList.contains('off')) return; S.infl = b.dataset.inf || null; toast(S.infl ? 'The land answers: more ' + INFL[S.infl].n.toLowerCase() + ' ahead' : 'You let the world unfold as it will'); renderInfl(); };
   if (!TEST) $('plateBox').onclick = (e) => { if (e.target.closest('#plClose')) return closePlate(); const b = e.target.closest('[data-pl]'); if (!b || b.classList.contains('off')) return; plateGear(b.dataset.pl); renderPlate(); };
