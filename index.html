@@ -256,6 +256,7 @@
 <div id="warpBar" class="ui"><span>Choose a shrine to warp to <b>(costs 1 crystal)</b></span><button class="act" id="warpCancel">Cancel</button></div>
 <div id="skillAlert" class="modal"><div class="bx" id="skillAlertBox" style="width:min(420px,94vw);text-align:center;border-color:#ffd23a"></div></div>
 <div id="hireAsk" class="modal"><div class="bx" id="hireBox" style="width:min(460px,94vw);text-align:center;border-color:#ffd23a"></div></div>
+<div id="infl" class="modal"><div class="bx" id="inflBox" style="width:min(600px,95vw);border-color:#7dff8f"></div></div>
 <div id="plate" class="modal"><div class="bx" id="plateBox" style="width:min(680px,95vw);border-color:#c8d0e0"></div></div>
 <div id="smith" class="modal"><div class="bx" id="smithBox" style="width:min(640px,95vw);border-color:#ff9a3a"></div></div>
 <div id="shop" class="modal"><div class="bx" id="shopBox" style="width:min(940px,96vw);border-color:#ffd23a"></div></div>
@@ -592,7 +593,7 @@
   let glows = [], mistT = 0, darkC = null;
   let best = 0; try { best = parseInt(localStorage.getItem('hexworld_g3_best') || '0', 10) || 0; } catch (e) {}
   // features that open up as the player finds space gems during a run
-  const UNLOCKS = [['merge', 5, 'ANIMAL BONDS', 'Matching animals can now join into one stronger animal'], ['warp', 10, 'SHRINE WARPING', 'Spend a crystal at a shrine to warp to another shrine'], ['hire', 15, 'HIRED HELP', 'Travellers will now offer to work for wages'], ['smith', 20, 'BLACKSMITHS', 'Town blacksmiths will now reforge your gear'], ['stashcraft', 25, 'REMOTE STASH', 'Take items out of your stash and craft with them from anywhere (press T or use the Stash button)']];
+  const UNLOCKS = [['merge', 5, 'ANIMAL BONDS', 'Matching animals can now join into one stronger animal'], ['smith', 10, 'BLACKSMITHS', 'Town blacksmiths will now reforge your gear'], ['hire', 15, 'HIRED HELP', 'Travellers will now offer to work for wages'], ['tiles', 20, 'TILE INFLUENCE', 'Choose which kinds of tiles appear more often. Set it at any shrine or town gate'], ['warp', 25, 'SHRINE WARPING', 'Use a crystal beacon at a shrine to warp to another shrine']];
   const unlockAt = (k) => UNLOCKS.find(u => u[0] === k)[1];
   const unlocked = (k) => S.gems >= unlockAt(k);
   const lockMsg = (k) => 'Unlocks at ' + unlockAt(k) + ' space gems (you have found ' + S.gems + ')';
@@ -785,7 +786,7 @@
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 94;
+  const BUILD = 95;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -882,6 +883,27 @@
   const randItem = (d) => ({ kind: 'item', id: wpick([['berries', 2.4], ['meat', 3], ['water', 1.8], ['hpot', 3 + Math.min(3, d / 60)], ['mpot', 2], ['bomb', 2.5 + Math.min(2, d / 80)], ['cooked', 2], ['stone', 1], ['wood', 1.5], ['vine', 1], ['flint', 1], ['iron', d > 12 ? 1 : 0]]) });
   function addDue(list) { for (const x of list) if (S.due.length < 10) S.due.push(x); }
 
+  // ---------- tile influence (20 gems): the player tips the odds toward one kind of land ----------
+  const INFL = {
+    forest:   { n: 'Forest', d: 'trees, berry bushes and vines', t: ['tree', 'bush', 'vines'] },
+    water:    { n: 'Water', d: 'rivers, lakes and ice', t: ['river', 'lake', 'ice'] },
+    stone:    { n: 'Stone & ore', d: 'stone, iron ore, flint, boulders and rock walls', t: ['stone', 'ore', 'flint', 'boulder', 'wall'] },
+    crystal:  { n: 'Crystal', d: 'crystal shards, rune stones and crystal doors', t: ['crystal', 'rune', 'cdoor'] },
+    treasure: { n: 'Treasure', d: 'chests, mystery tiles, loose gear and vaults', t: ['chest', 'mystery', 'gear', 'vault'] },
+    beasts:   { n: 'Beasts', d: 'monsters (more XP and essence) and animals', t: ['monster', 'bear'] },
+    calm:     { n: 'Calm', d: 'fewer monsters and traps', t: [], calm: 1 },
+  };
+  let inflOpen = false;
+  function openInfl() { if (TEST || B || S.state !== 'play' || !unlocked('tiles')) return; inflOpen = true; springOpen = true; $('infl').style.display = 'flex'; renderInfl(); }
+  function closeInfl() { inflOpen = false; springOpen = false; $('infl').style.display = 'none'; hudDirty = true; }
+  function renderInfl() {
+    if (TEST || !inflOpen) return;
+    let h = '<h2 style="color:#7dff8f;letter-spacing:3px">TILE INFLUENCE</h2><div class="note" style="margin:0 0 10px">Pick one kind of land to see more of as you reveal new hexes. You can change it at any shrine or town gate.</div>';
+    for (const k of [null, ...Object.keys(INFL)]) { const f = k ? INFL[k] : { n: 'No influence', d: 'the world as it comes' }, on = (S.infl || null) === k;
+      h += '<div class="rec" style="align-items:center' + (on ? ';border-color:#7dff8f' : '') + '"><span class="grow"><b>' + f.n + '</b>' + (on ? ' <span style="color:#7dff8f">&#10003; active</span>' : '') + '<br><span style="font-size:12px;opacity:.8">' + (k && !f.calm ? 'More ' : '') + f.d + '</span></span><button class="act' + (on ? ' off' : ' buy') + '" data-inf="' + (k || '') + '">' + (on ? 'Chosen' : 'Choose') + '</button></div>'; }
+    h += '<div style="text-align:center;margin-top:10px"><button class="act" id="infClose">Done</button></div>';
+    $('inflBox').innerHTML = h;
+  }
   function rollType(d) {
     const w = [['grass', 26], ['tree', 9], ['bush', 3.6], ['river', 3], ['stone', 5], ['chest', 5], ['gear', 2]];
     if (d >= 2) w.push(['monster', 14 + Math.min(16, d / 10)]);
@@ -898,6 +920,8 @@
     if (d >= 20) w.push(['vault', 1], ['merchant', .3]);
     if (d >= 25) w.push(['crystal', 1.3]);
     if (d >= 40) w.push(['cdoor', .8]);
+    const f = S.infl && unlocked('tiles') && INFL[S.infl];
+    if (f) for (const x of w) { if (f.t.includes(x[0])) x[1] *= 2.2; if (f.calm && (x[0] === 'monster' || x[0] === 'trap')) x[1] *= .55; }
     return wpick(w);
   }
   // shrines show up when you need one: hurt, bag full, or a long stretch without a checkpoint
@@ -1471,6 +1495,7 @@
         else { P.hp = Math.min(maxHP(), P.hp + Math.ceil(maxHP() / 2)); P.mp = Math.min(maxMP(), P.mp + Math.ceil(maxMP() / 2)); toast('With no space gem to offer, you only catch your breath (half restored)'); }
         if (pet) pet.hp = pet.max; if (P.hire) P.hire.hp = P.hire.max; if (P.charm) P.charm.hp = P.charm.max; hudDirty = true; later(spawnMist, 1200); } }); }
     if (t.type === 'shrine') { const others = shrineList().length, cr = countOf('beacon', true), sh = countOf('crystal', true); A.push({ label: 'Warp to another shrine', sub: others + ' known shrine' + (others === 1 ? '' : 's') + ' · costs 1 crystal beacon (' + cr + ' held; craft 4 crystal shards into one)', off: !unlocked('warp') ? lockMsg('warp') : !others ? 'No other shrine found yet' : !cr && (sh >= 4 ? 'Craft a crystal beacon first (4 shards, press C)' : 'You need a crystal beacon: craft one from 4 crystal shards (you have ' + sh + ')'), run() { startWarp(); } }); }
+    if ((t.type === 'shrine' || (t.type === 'towngate' && S.cave && S.cave.town)) && unlocked('tiles')) A.push({ label: 'Tile influence', sub: S.infl ? 'now: more ' + INFL[S.infl].n.toLowerCase() : 'choose what kind of land you find', run() { openInfl(); } });
     if (t.type === 'shrine') A.push({ label: 'Spellbook', sub: activeSpells().length + ' / ' + spellSlots() + ' spells carried', run() { openBook(); } });
     if (t.type === 'shrine') { if (S.realm) A.push({ label: 'Enter the Higher Realm', sub: S.caves && S.caves.realm ? 'explored ' + S.caves.realm.c.n + ' / ' + S.caves.realm.c.max + ' · every shrine leads here' : 'a pale realm above the shrine', hot: true, run() { enterCave(t, true); } });
       else A.push({ label: 'Set a shrine brick', sub: (S.sb || 0) + ' / 3 set on every shrine · ' + (P.sbrick || 0) + ' in your pouch', off: !(P.sbrick) && 'You need a shrine brick (1 in 7 bricks from blasted walls)', run() { setShrineBrick(t); } }); }
@@ -1823,7 +1848,7 @@
   const recipeKnown = (r) => P.known[r.id] || Object.keys(r.needs).every(k => P.seen[k]);
   const recipeHinted = (r) => recipeKnown(r) || Object.keys(r.needs).some(k => P.seen[k]);
   const recipeLock = (r) => r.tiles && S.revealed < r.tiles ? 'tile ' + r.tiles + ' (you are at ' + S.revealed + ')' : r.skill && sk(r.skill[0]) < r.skill[1] ? SKILLS.find(x => x.id === r.skill[0]).name + ' skill rank ' + r.skill[1] : '';
-  const stashReach = () => atShrine() || unlocked('stashcraft');   // 25 gems: craft from your stash anywhere
+  const stashReach = () => atShrine();
   const have = (k, withS) => AMMO[k] ? ammo(k) : countOf(k, withS);
   function craftCheck(r) {
     const atS = stashReach();
@@ -1992,7 +2017,7 @@
   }
   const stashCost = () => 60 + 45 * Math.max(0, Math.round((S.stashCap - 25) / 5));   // +5 slots each time, a little dearer every time
   const remoteStash = () => !atShrine();
-  function openStash() { if (TEST || (!atShrine() && !unlocked('stashcraft'))) return; stashOpen = true; $('stash').style.display = 'flex'; renderStash(); }
+  function openStash() { if (TEST || (!atShrine() && !false)) return; stashOpen = true; $('stash').style.display = 'flex'; renderStash(); }
   function closeStash() { stashOpen = false; $('stash').style.display = 'none'; hudDirty = true; }
 
   // =====================================================
@@ -4058,7 +4083,7 @@
     if (TEST) return;
     let sk = ''; const cap = skullCap(); for (let i = 0; i < cap; i++) sk += img(i < S.deaths ? ICONURL.skull : ICONURL.skullD);
     const mh = maxHP(), mm = maxMP(), xn = xpNeed(P.lvl);
-    let st = '<div class="hdr"><div class="skulls" title="Deaths. Using up every skull ends the run. New runs start with 3 and earn a 4th at 100 tiles and a 5th at 200">' + sk + '</div><div class="gems" title="Space gems you can spend: 1 gem pays for a full rest at a shrine. You have found ' + S.gems + ' this run, which sets your leaderboard score (best ever ' + bestGems + '); spending gems never lowers it. Finding gems unlocks: animal bonds at ' + unlockAt('merge') + ', shrine warping at ' + unlockAt('warp') + ', hired help at ' + unlockAt('hire') + ', blacksmiths at ' + unlockAt('smith') + ', crafting from your stash anywhere at ' + unlockAt('stashcraft') + '.">' + img(ICONURL.gem) + '<b>' + gemBal() + '</b></div></div>' +
+    let st = '<div class="hdr"><div class="skulls" title="Deaths. Using up every skull ends the run. New runs start with 3 and earn a 4th at 100 tiles and a 5th at 200">' + sk + '</div><div class="gems" title="Space gems you can spend: 1 gem pays for a full rest at a shrine. You have found ' + S.gems + ' this run, which sets your leaderboard score (best ever ' + bestGems + '); spending gems never lowers it. Finding gems unlocks: animal bonds at ' + unlockAt('merge') + ', blacksmiths at ' + unlockAt('smith') + ', hired help at ' + unlockAt('hire') + ', tile influence at ' + unlockAt('tiles') + ', shrine warping at ' + unlockAt('warp') + '.">' + img(ICONURL.gem) + '<b>' + gemBal() + '</b></div></div>' +
       '<div class="bar big hp"><i style="width:' + pct(P.hp, mh) + '"></i><span>HP ' + P.hp + ' / ' + mh + '</span></div>' +
       '<div class="bar big mp"><i style="width:' + pct(P.mp, mm) + '"></i><span>MP ' + P.mp + ' / ' + mm + '</span></div>' +
       '<div class="minline">Lv ' + P.lvl + ' &middot; ' + S.revealed + ' tiles &middot; ' + P.gold + ' gold</div>' +
@@ -4082,7 +4107,7 @@
     $('gear').innerHTML = g + '</div><div id="gearInfo">' + gearInfoHTML() + '</div></div>';
     tidyLoadout();
     const known = activeSpells();
-    $('stashBtn').style.display = unlocked('stashcraft') && !atShrine() && !B ? '' : 'none';
+    $('stashBtn').style.display = false && !atShrine() && !B ? '' : 'none';
     $('bookSub').textContent = known.length + ' / ' + spellSlots() + ' slots' + (P.spts ? ' \u00b7 ' + P.spts + ' pts' : '');
     $('spells').innerHTML = known.length ? known.map((k, i) => '<button class="spell' + (P.mp < SPELLS[k].cost ? ' off' : '') + (aim === k ? ' on' : '') + '" data-k="' + k + '" title="' + SPELLS[k].name + ' Lv ' + P.spells[k] + ' (' + SPELLS[k].cost + ' MP, key ' + (i + 1) + '): ' + SPHELP[k] + '"><u>' + (i + 1) + '</u>' + img(ICONURL['sp_' + k]) + '<i>' + SPELLS[k].cost + '</i></button>').join('') : '<div class="nosp">No spells yet.<br>Find rune stones</div>';
     let b = '', used = 0;
@@ -5389,6 +5414,7 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
     h += '<div style="text-align:center;margin-top:10px"><button class="act" id="plClose">Done</button></div>';
     $('plateBox').innerHTML = h;
   }
+  if (!TEST) $('inflBox').onclick = (e) => { if (e.target.closest('#infClose')) return closeInfl(); const b = e.target.closest('[data-inf]'); if (!b || b.classList.contains('off')) return; S.infl = b.dataset.inf || null; toast(S.infl ? 'The land answers: more ' + INFL[S.infl].n.toLowerCase() + ' ahead' : 'You let the world unfold as it will'); renderInfl(); };
   if (!TEST) $('plateBox').onclick = (e) => { if (e.target.closest('#plClose')) return closePlate(); const b = e.target.closest('[data-pl]'); if (!b || b.classList.contains('off')) return; plateGear(b.dataset.pl); renderPlate(); };
   function renderSmith() {
     if (TEST || !smithOpen) return;
@@ -5602,16 +5628,16 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
     if (e.key === '+' || e.key === '=') { zoomBy(1); return; } if (e.key === '-' || e.key === '_') { zoomBy(-1); return; } if (e.key === '0') { zoomReset(); return; }
     if (/^[1-6]$/.test(e.key)) { const known = activeSpells(); const k = known[+e.key - 1]; if (k) selectSpell(k); return; }
     if ((e.key === 'k' || e.key === 'K') && !B && S.state === 'play' && !stashOpen && !craftOpen && !bookOpen) { skillsOpen ? closeSkills() : openSkills(); return; }
-    if ((e.key === 't' || e.key === 'T') && !B && S.state === 'play' && !craftOpen && !skillsOpen && !bookOpen && !menuOpen && (stashOpen || unlocked('stashcraft') || atShrine())) { if (stashOpen) closeStash(); else openStash(); return; }
+    if ((e.key === 't' || e.key === 'T') && !B && S.state === 'play' && !craftOpen && !skillsOpen && !bookOpen && !menuOpen && (stashOpen || false || atShrine())) { if (stashOpen) closeStash(); else openStash(); return; }
     if ((e.key === 'c' || e.key === 'C') && !B && S.state === 'play' && !stashOpen && !skillsOpen) { craftOpen ? closeCraft() : openCraft(); return; }
     if (e.target && e.target.tagName === 'INPUT') return;
     if (e.key === 'Escape' && warpMode) { endWarp(); return; }
-    if (e.key === 'Escape') { const any = inspectOpen || shopOpen || menuOpen || bookOpen || hallOpen || skillsOpen || aim || stashOpen || craftOpen || bagSel !== null || smithOpen || plateOpen || springOpen || $('skillAlert').style.display === 'flex';
+    if (e.key === 'Escape') { const any = inspectOpen || shopOpen || menuOpen || bookOpen || hallOpen || skillsOpen || aim || stashOpen || craftOpen || bagSel !== null || smithOpen || plateOpen || inflOpen || springOpen || $('skillAlert').style.display === 'flex';
       if (!any && S.state === 'play' && !B) { openMenu('pause'); return; }
-      if (plateOpen) closePlate(); if (inspectOpen) closeInspect(); else if (shopOpen) closeShop(); if (menuOpen) closeMenu(); if (bookOpen) closeBook(); if (inspectOpen) closeInspect(); if (hallOpen) closeHall(); if (skillsOpen) closeSkills(); if (aim) { aim = null; hudDirty = true; } if (stashOpen) closeStash(); if (craftOpen) closeCraft(); if (bagSel !== null) { bagSel = null; hudDirty = true; } } });
+      if (plateOpen) closePlate(); if (inflOpen) closeInfl(); if (inspectOpen) closeInspect(); else if (shopOpen) closeShop(); if (menuOpen) closeMenu(); if (bookOpen) closeBook(); if (inspectOpen) closeInspect(); if (hallOpen) closeHall(); if (skillsOpen) closeSkills(); if (aim) { aim = null; hudDirty = true; } if (stashOpen) closeStash(); if (craftOpen) closeCraft(); if (bagSel !== null) { bagSel = null; hudDirty = true; } } });
   window.addEventListener('contextmenu', (e) => e.preventDefault());
   // left or right click on the dim area outside a window closes it (battle, name, book choice, awaken, game-over and update windows stay open)
-  if (!TEST) { const OUT = { gmenu: () => menuOpen && closeMenu(), skills: () => skillsOpen && closeSkills(), craft: () => craftOpen && closeCraft(), stash: () => stashOpen && closeStash(), shop: () => shopOpen && closeShop(), spellbook: () => bookOpen && closeBook(), inspect: () => inspectOpen && closeInspect(), hall: () => hallOpen && closeHall(), skillAlert: () => { if ($('skillAlert').style.display !== 'none') closeSkillAlert(true); }, smith: () => smithOpen && closeSmith(), plate: () => plateOpen && closePlate(), springAsk: () => { if (springOpen && $('springAsk').style.display !== 'none') { closeSpring(); toast('You mark the spring. Return any time to heal'); } } };
+  if (!TEST) { const OUT = { gmenu: () => menuOpen && closeMenu(), skills: () => skillsOpen && closeSkills(), craft: () => craftOpen && closeCraft(), stash: () => stashOpen && closeStash(), shop: () => shopOpen && closeShop(), spellbook: () => bookOpen && closeBook(), inspect: () => inspectOpen && closeInspect(), hall: () => hallOpen && closeHall(), skillAlert: () => { if ($('skillAlert').style.display !== 'none') closeSkillAlert(true); }, smith: () => smithOpen && closeSmith(), plate: () => plateOpen && closePlate(), infl: () => inflOpen && closeInfl(), springAsk: () => { if (springOpen && $('springAsk').style.display !== 'none') { closeSpring(); toast('You mark the spring. Return any time to heal'); } } };
     let downEl = null; window.addEventListener('mousedown', (e) => { downEl = e.target; }, true);
     const out = (e) => { const el = e.target; if (el && el.classList && el.classList.contains('modal') && OUT[el.id] && (e.type === 'contextmenu' || downEl === el)) { OUT[el.id](); } };
     window.addEventListener('click', out); window.addEventListener('contextmenu', out); }
