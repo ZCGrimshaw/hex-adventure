@@ -789,7 +789,7 @@
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 96;
+  const BUILD = 97;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -1066,7 +1066,7 @@
     alchemist: { n: 'Alchemist', roof: ['#0a2410', '#16481e', '#2a7a34', '#4ab04a', '#9ae07a'], acc: ['#0a3a1a', '#1a7a3a', '#3ad870', '#a0ffb0', '#ffffff'], tip: 'Alchemist: potions and bombs' },
     stable:    { n: 'Stable', roof: ['#24160a', '#4a2e14', '#7a4e22', '#a87634', '#d8a85a'], acc: ['#4a3a10', '#8a6a1a', '#d8b03a', '#f8e07a', '#fff6c8'], wood: 1, tip: 'Stable: animal companions, feed and care' },
     fletcher:  { n: 'Fletcher', roof: ['#0e200e', '#1e3c1a', '#33602a', '#4e8a3a', '#7ab85a'], acc: ['#3a0a0a', '#8a1a1a', '#e03a3a', '#ff9a8a', '#ffffff'], wood: 1, tip: 'Fletcher: bows and arrows' },
-    fortune:   { n: 'Fortune Teller', roof: ['#1a0a2a', '#3a1658', '#5a2a8a', '#8a4ac0', '#c89af0'], acc: ['#2a0a3a', '#6a1a8a', '#b04ae0', '#e8a0ff', '#ffffff'], tower: 1, tip: 'Fortune Teller: learn what your next enlightenment brings' },
+    fortune:   { n: 'Fortune Teller', roof: ['#1a0a2a', '#3a1658', '#5a2a8a', '#8a4ac0', '#c89af0'], acc: ['#2a0a3a', '#6a1a8a', '#b04ae0', '#e8a0ff', '#ffffff'], tower: 1, tip: 'Fortune Teller: one space gem buys a glimpse of what is coming' },
     jeweler:   { n: 'Jeweler', roof: ['#06262a', '#0e4a52', '#1a7a86', '#3ab8c4', '#9af0f8'], acc: ['#0a2a4a', '#1a5a8a', '#3aa8e0', '#9ae8ff', '#ffffff'], tip: 'Jeweler: rings and crystal beacons' },
     inn:       { n: 'Inn', roof: ['#2a1206', '#5a2a0e', '#9a4a16', '#d0782a', '#f8b060'], acc: ['#3a1a04', '#8a4a0a', '#ff9a2a', '#ffd88a', '#ffffff'], big: 1, tip: 'Inn: rest to full health and magic' },
     fence:     { n: 'Fence', roof: ['#100e14', '#201c28', '#34303e', '#4c4858', '#706a80'], acc: ['#1a0a24', '#3a1450', '#6a2a8a', '#a060c0', '#e0b0ff'], tip: 'Fence: pays more for your loot, sells odd things' },
@@ -1305,7 +1305,7 @@
     rune: () => ['Rune stone', ['Your first rune stone gives you a <b>spell book</b>', 'Every one after that gives a spell point to spend at a spell shop'], '&#128302;'],
     vault: () => ['Locked vault', ['Rich treasure waits inside', 'It needs an <b>old key</b>: elites, cave guardians and bosses sometimes carry one'], '&#128274;'],
     cdoor: () => ['Crystal door', ['Legendary treasure lies behind it', 'Craft a <b>Crystal key</b> (' + recTxt('ckey') + ') and use it next to the door'], '&#128142;'],
-    town: () => ['A town!', ['Step onto it to go inside: no monster will follow you there', 'Shops, a blacksmith, an enchanter and a fortune teller', 'Inside, the streets reveal themselves one hex at a time as you walk'], '&#127968;'],
+    town: () => ['A town!', ['Step onto it to go inside: no monster will follow you there', 'Shops, a blacksmith, an enchanter and a fortune teller (who only works for space gems)', 'Inside, the streets reveal themselves one hex at a time as you walk'], '&#127968;'],
     merchant: () => ['A travelling merchant', ['Step onto the tent to trade', 'Buy supplies and gear, sell what you do not need, and spend spell points'], '&#9978;'],
     shrine: () => ['A shrine', ['Walk onto it to save your checkpoint: fall in battle and you return here', 'Store items in your stash, rest, and choose your spells', 'Monsters cannot attack you while you stand on it'], '&#9961;'],
     lair: () => ['A boss lair', ['A mighty boss is sealed inside, and a mist will soon close in around this part of the world', 'Hover the lair to see how to break the seal: defeat its wardens at the sigil stones, light its braziers, or bring an offering', 'Once the seal breaks, step on the lair to fight. There is no running from a boss', 'Win and the mist lifts, with gems, gear and skill points as your reward'], '&#128128;'],
@@ -1322,7 +1322,7 @@
   function levelBanner(n) { cheer('level', 'You reached level ' + P.lvl + '!', [(n > 1 ? 'That is ' + n + ' levels in one go!' : 'Stronger, tougher, a little bit taller'), 'Health and magic fully restored', 'You have ' + P.sp + ' skill point' + (P.sp > 1 ? 's' : '') + ' to spend: press K to open your skills'], '&#11088;'); }
   function checkUnlocks() {
     S.unl = S.unl || {};
-    UNLOCKS.forEach((u, i) => { if (S.gems >= u[1] && !S.unl[u[0]]) { S.unl[u[0]] = 1; cheer('enl', 'Enlightenment level ' + (i + 1) + ': ' + u[2].toLowerCase().replace(/\b\w/g, c => c.toUpperCase()), [u[3], 'You have found ' + u[1] + ' space gems, and the universe noticed', i + 1 < UNLOCKS.length ? 'A fortune teller in any town can tell you what your next level of enlightenment brings' : 'You have reached the highest enlightenment there is. Truly, you see the hexes as they are'], '&#128302;'); } });
+    UNLOCKS.forEach((u, i) => { if (S.gems >= u[1] && !S.unl[u[0]]) { S.unl[u[0]] = 1; cheer('enl', 'Enlightenment level ' + (i + 1) + ': ' + u[2].toLowerCase().replace(/\b\w/g, c => c.toUpperCase()), [u[3], 'You have found ' + u[1] + ' space gems, and the universe noticed', i + 1 < UNLOCKS.length ? 'For a space gem, a fortune teller in any town will tell you what your next level of enlightenment brings' : 'You have reached the highest enlightenment there is. Truly, you see the hexes as they are'], '&#128302;'); } });
   }
   function gainXp(n) {
     P.xp += n; let gained = 0;
@@ -4151,7 +4151,7 @@
     if (TEST) return;
     let sk = ''; const cap = skullCap(); for (let i = 0; i < cap; i++) sk += img(i < S.deaths ? ICONURL.skull : ICONURL.skullD);
     const mh = maxHP(), mm = maxMP(), xn = xpNeed(P.lvl);
-    let st = '<div class="hdr"><div class="skulls" title="Deaths. Using up all 3 skulls ends the run">' + sk + '</div><div class="gems" title="Space gems you can spend: 1 gem pays for a full rest at a shrine. You have found ' + S.gems + ' this run, which sets your leaderboard score (best ever ' + bestGems + '); spending gems never lowers it. Every few gems you reach a new level of enlightenment (now level ' + UNLOCKS.filter(u => S.gems >= u[1]).length + '). A fortune teller in any town can tell you what the next one brings.">' + img(ICONURL.gem) + '<b>' + gemBal() + '</b></div></div>' +
+    let st = '<div class="hdr"><div class="skulls" title="Deaths. Using up all 3 skulls ends the run">' + sk + '</div><div class="gems" title="Space gems you can spend: 1 gem pays for a full rest at a shrine. You have found ' + S.gems + ' this run, which sets your leaderboard score (best ever ' + bestGems + '); spending gems never lowers it. Every few gems you reach a new level of enlightenment (now level ' + UNLOCKS.filter(u => S.gems >= u[1]).length + '). For a space gem, a fortune teller in any town will tell you what the next one brings.">' + img(ICONURL.gem) + '<b>' + gemBal() + '</b></div></div>' +
       '<div class="bar big hp"><i style="width:' + pct(P.hp, mh) + '"></i><span>HP ' + P.hp + ' / ' + mh + '</span></div>' +
       '<div class="bar big mp"><i style="width:' + pct(P.mp, mm) + '"></i><span>MP ' + P.mp + ' / ' + mm + '</span></div>' +
       '<div class="minline">Lv ' + P.lvl + ' &middot; ' + S.revealed + ' tiles &middot; ' + P.gold + ' gold</div>' +
@@ -5275,6 +5275,7 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
   }
   if (!TEST) $('shopBox').onclick = (e) => {
     const t = shopTile(), tg = e.target; if (tg.closest('#shClose') || !t) return closeShop();
+    const ft = tg.closest('[data-ft]'); if (ft) { if (!ft.classList.contains('off')) tellFortune(ft.dataset.ft); return renderShop(); }
     const en = tg.closest('[data-en]'); if (en) { if (!en.classList.contains('off')) enchant(en.dataset.en); return renderShop(); }
     const sg = tg.closest('[data-sg]'); if (sg) { const g = t.stock[+sg.dataset.sg].it; return inspectGear(g, t.stock.filter(x => x.it && x.it.kind === 'gear').map(x => x.it), 'shop'); }
     const sb = tg.closest('[data-sbi]'); if (sb) { const g = P.bag[+sb.dataset.sbi]; return inspectGear(g, P.bag.filter(x => typeof x !== 'string'), 'bag'); }
@@ -5296,19 +5297,45 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
     else { const g = s.it; if (bagUsed() + 2 <= P.bagCap) { P.bag.push(g); toast('Bought ' + g.name + ' (in your bag)'); } else { t.loot.push(g); equipFrom(t, t.loot.length - 1); toast('Bought and equipped ' + g.name); } }
     hudDirty = true; renderShop();
   };
+  // ---------- fortune teller: a space gem addict. One gem buys one fortune, and a new one only once the last has come true ----------
+  function tileMilestones() {
+    const L = [];
+    for (const k of SP_ORDER) if (SPELLS[k].d > 0) L.push({ at: SPELLS[k].d, n: 'The ' + SPELLS[k].name + ' spell', d: 'From then on you can learn ' + SPELLS[k].name + ' (' + SPELLS[k].desc + ') at a spell shop' });
+    for (let k = 1; k <= 5; k++) L.push({ at: k * 100, n: k * 100 + ' tiles: master smithing', d: 'Gear can be reforged, sharpened and plated up to +' + (3 + k) });
+    L.push({ at: 25, n: 'Cliffs and spike traps', d: 'Tall cliffs to climb with a ladder, and hidden spike traps in the grass. Watch your step' });
+    L.push({ at: 50, n: 'Vaults and crystal doors', d: 'Locked vaults full of riches and crystal doors guarding legendary treasure' });
+    L.push({ at: SEE_AT, n: 'Seeing stones', d: 'Craft them from a crystal and a stone and throw them to reveal the land far away' });
+    return L.sort((x, y) => x.at - y.at);
+  }
+  const fortuneDone = (f) => !f || (f.kind === 'enl' ? S.gems >= f.at : S.revealed >= f.at);
+  function tellFortune(kind) {
+    if (gemBal() < 1) return toast('"No gem, no fortune." The fortune teller looks away.');
+    if (!fortuneDone(S.fort)) return;
+    let f;
+    if (kind === 'enl') { const i = UNLOCKS.findIndex(u => S.gems < u[1]); if (i < 0) return toast('"You are beyond anything I can see."'); const u = UNLOCKS[i]; f = { kind, at: u[1], n: 'Enlightenment level ' + (i + 1) + ': ' + u[2].toLowerCase().replace(/\b\w/g, c => c.toUpperCase()), d: u[3] + '. It comes to you at ' + u[1] + ' space gems found.' }; }
+    else { const m = tileMilestones().find(x => x.at > S.revealed); if (!m) return toast('"The road ahead is clear of surprises."'); f = { kind, at: m.at, n: m.n, d: m.d + '. It comes to you at tile ' + m.at + '.' }; }
+    S.gemsSpent = (S.gemsSpent || 0) + 1; S.fort = f; hudDirty = true;
+    const w = toWorld(guy.q, guy.r); burst(w.x, w.y - 16, 26, ['#e07aff', '#5ad8ff', '#ffffff'], 50, -40, 20);
+    toast('The fortune teller snatches your space gem and peers into the crystal...');
+  }
   function renderFortune() {
-    const lv = UNLOCKS.filter(u => S.gems >= u[1]).length, nxt = UNLOCKS[lv];
-    const title = (u) => u[2].toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
-    let h = '<div style="font-size:46px;text-align:center">&#128302;</div><div class="note" style="margin:2px 0 10px;font-style:italic;text-align:center">' + pick(['"Sit, sit. The crystal has been waiting for you..."', '"Ahh, I saw you coming. Three days ago, in fact."', '"Cross my palm with nothing at all, traveller. The stars pay me well enough."', '"The hexes whisper your name. Let us listen together..."']) + '</div>';
-    h += '<div style="font-size:16px;margin-bottom:8px;text-align:center">Space gems found: <b style="color:#e07aff">' + S.gems + '</b> &middot; Enlightenment: <b style="color:#ffd23a">' + (lv ? 'level ' + lv : 'not yet') + '</b></div>';
-    UNLOCKS.forEach((u, i) => {
-      if (i < lv) h += '<div class="rec" style="align-items:center"><span style="font-size:26px;width:40px;text-align:center">&#10004;</span><span class="grow"><b style="color:#7dff8f">Level ' + (i + 1) + ': ' + title(u) + '</b><br><span style="font-size:13px;opacity:.85">' + u[3] + '</span></span></div>';
-      else if (i === lv) h += '<div class="rec" style="align-items:center;border-color:#e07aff"><span style="font-size:26px;width:40px;text-align:center">&#10024;</span><span class="grow"><b style="color:#e8a0ff">Next, level ' + (i + 1) + ': ' + title(u) + '</b><br><span style="font-size:13px">"' + u[3] + '"</span><br><span style="font-size:13px;color:#ffd23a">Find ' + (u[1] - S.gems) + ' more space gem' + (u[1] - S.gems === 1 ? '' : 's') + ' (' + u[1] + ' in all)</span></span></div>';
-      else h += '<div class="rec" style="align-items:center;opacity:.55"><span style="font-size:26px;width:40px;text-align:center">&#127787;</span><span class="grow"><b>Level ' + (i + 1) + '</b><br><span style="font-size:13px">The mists hide this one. Come back when you are more enlightened.</span></span></div>';
-    });
-    if (!nxt) h += '<div class="note">"There is nothing left for me to tell you. You see further than I ever could."</div>';
+    const lv = UNLOCKS.filter(u => S.gems >= u[1]).length, f = S.fort, open = fortuneDone(f), gb = gemBal();
+    let h = '<div style="font-size:46px;text-align:center">&#128302;</div>';
+    h += '<div style="font-size:16px;margin:4px 0 10px;text-align:center">Space gems to spend: <b style="color:#e07aff">' + gb + '</b> &middot; Enlightenment: <b style="color:#ffd23a">' + (lv ? 'level ' + lv : 'not yet') + '</b> &middot; Tiles: <b>' + S.revealed + '</b></div>';
+    if (f && !open) {
+      h += '<div class="note" style="font-style:italic;text-align:center;margin-bottom:8px">' + pick(['"I already told you, didn\'t I? Go and make it come true."', '"The crystal is cloudy until my last words come to pass."', '"Come back when the fortune I gave you has happened. And bring another gem."']) + '</div>';
+      h += '<div class="rec" style="align-items:center;border-color:#e07aff"><span style="font-size:26px;width:40px;text-align:center">&#10024;</span><span class="grow"><b style="color:#e8a0ff">Your fortune: ' + f.n + '</b><br><span style="font-size:13px">' + f.d + '</span><br><span style="font-size:13px;color:#ffd23a">' + (f.kind === 'enl' ? (f.at - S.gems) + ' more space gem' + (f.at - S.gems === 1 ? '' : 's') + ' to find' : (f.at - S.revealed) + ' more tile' + (f.at - S.revealed === 1 ? '' : 's') + ' to explore') + '</span></span></div>';
+    } else {
+      h += '<div class="note" style="font-style:italic;text-align:center;margin-bottom:8px">' + (gb ? pick(['"A space gem... I can smell it on you. Give it here, and I will tell you one thing."', '"Ooh, shiny. One gem, one glimpse of what is to come. Choose wisely."', '"The crystal hungers, traveller. Feed it a space gem."']) : pick(['"No gem? Then no fortune. I only take space gems. Only space gems."', '"Come back when you have a space gem to spare. My hands... they shake without them."'])) + '</div>';
+      if (f) h += '<div class="note" style="text-align:center;margin-bottom:8px;color:#7dff8f">Your last fortune came true: ' + f.n + '</div>';
+      const nu = UNLOCKS.find(u => S.gems < u[1]), nm = tileMilestones().find(x => x.at > S.revealed);
+      h += '<div class="rec" style="align-items:center"><span style="font-size:26px;width:40px;text-align:center">&#128302;</span><span class="grow"><b>Your next enlightenment</b><br><span style="font-size:13px">' + (nu ? 'What power awaits when you have found more space gems' : 'You are fully enlightened') + '</span></span><button class="act buy' + (!nu || !gb ? ' off' : '') + '" data-ft="enl">1 space gem<small>' + (!nu ? 'nothing left' : gb ? 'tell me' : 'no gems') + '</small></button></div>';
+      h += '<div class="rec" style="align-items:center"><span style="font-size:26px;width:40px;text-align:center">&#127757;</span><span class="grow"><b>Your next tile milestone</b><br><span style="font-size:13px">' + (nm ? 'What the land will offer as you explore further' : 'Nothing more to foresee') + '</span></span><button class="act buy' + (!nm || !gb ? ' off' : '') + '" data-ft="tile">1 space gem<small>' + (!nm ? 'nothing left' : gb ? 'tell me' : 'no gems') + '</small></button></div>';
+      h += '<div class="note" style="margin-top:6px">One fortune at a time: you can buy another once this one has come true.</div>';
+    }
+    if (lv) h += '<div class="sec" style="margin-top:8px"><span>YOUR ENLIGHTENMENT</span><span>' + lv + ' / ' + UNLOCKS.length + '</span></div>' + UNLOCKS.slice(0, lv).map((u, i) => '<div style="font-size:13px;margin:2px 0">&#10004; <b style="color:#7dff8f">Level ' + (i + 1) + ': ' + u[2].toLowerCase().replace(/\b\w/g, c => c.toUpperCase()) + '</b> &middot; ' + u[3] + '</div>').join('');
     h += '<div class="note" style="margin-top:8px">Space gems come from gem veins in caves, cave guardians and bosses.</div>';
-    $('shopBox').innerHTML = '<h2 style="color:#e8a0ff;letter-spacing:3px">FORTUNE TELLER</h2>' + h + '<div style="text-align:center;margin-top:10px"><button class="act" id="shClose">Thank you</button></div>';
+    $('shopBox').innerHTML = '<h2 style="color:#e8a0ff;letter-spacing:3px">FORTUNE TELLER</h2>' + h + '<div style="text-align:center;margin-top:10px"><button class="act" id="shClose">Leave</button></div>';
   }
   function renderEnchanter(t, row, em) {
     const g = P.eq.weapon; let h = '';
@@ -5383,6 +5410,7 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
   let skillRemind = 0, skillSp = 0, skillSnooze = 0;   // skillSnooze: how many times in a row the player has said 'remind me later'
   const skillAvail = () => SKILLS.some(x => skCur(x.id) < x.max && P.sp >= skillCost(x, skCur(x.id)));
   function askSkills() {
+    return;   // the level-up card and the HUD line already point to the skills (K)
     if (TEST || springOpen) return; springOpen = true; $('skillAlert').style.display = 'flex';
     $('skillAlertBox').innerHTML = '<h2 style="color:#ffd23a">SKILL POINTS</h2><div style="font-size:16px;margin:6px 0 12px">You have <b style="color:#ffd23a">' + P.sp + '</b> skill point' + (P.sp > 1 ? 's' : '') + ' to spend.</div><div style="display:flex;gap:10px;justify-content:center"><button class="act buy" id="skOpen">Open skills<small>spend them now</small></button><button class="act" id="skLater">Remind me later<small>ask again in ' + (4 + skillSnooze) + ' minutes</small></button></div>';
   }
