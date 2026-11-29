@@ -591,7 +591,7 @@
   let glows = [], mistT = 0, darkC = null;
   let best = 0; try { best = parseInt(localStorage.getItem('hexworld_g3_best') || '0', 10) || 0; } catch (e) {}
   // features that open up as the player finds space gems during a run
-  const UNLOCKS = [['merge', 5, 'ANIMAL BONDS', 'Matching animals can now join into one stronger animal'], ['warp', 10, 'SHRINE WARPING', 'Spend a crystal at a shrine to warp to another shrine'], ['hire', 15, 'HIRED HELP', 'Travellers will now offer to work for wages'], ['smith', 20, 'BLACKSMITHS', 'Smiths will now appear to reforge your gear'], ['stashcraft', 25, 'REMOTE STASH', 'Take items out of your stash and craft with them from anywhere (press T or use the Stash button)']];
+  const UNLOCKS = [['merge', 5, 'ANIMAL BONDS', 'Matching animals can now join into one stronger animal'], ['warp', 10, 'SHRINE WARPING', 'Spend a crystal at a shrine to warp to another shrine'], ['hire', 15, 'HIRED HELP', 'Travellers will now offer to work for wages'], ['smith', 20, 'BLACKSMITHS', 'Town blacksmiths will now reforge your gear'], ['stashcraft', 25, 'REMOTE STASH', 'Take items out of your stash and craft with them from anywhere (press T or use the Stash button)']];
   const unlockAt = (k) => UNLOCKS.find(u => u[0] === k)[1];
   const unlocked = (k) => S.gems >= unlockAt(k);
   const lockMsg = (k) => 'Unlocks at ' + unlockAt(k) + ' space gems (you have found ' + S.gems + ')';
@@ -616,7 +616,7 @@
   const sealing = (t) => !!t && !!SEAL[t.type];
   let lockLvl = LOCKR, lockDirty = true;
   const nearBlock = (q, r, R) => { for (let dq = -R; dq <= R; dq++) for (let dr = Math.max(-R, -dq - R); dr <= Math.min(R, -dq + R); dr++) { if (!dq && !dr) continue; const t = tiles.get(key(q + dq, r + dr)); if (sealing(t)) return t; } return null; };
-  const candAt = (q, r, R) => !tiles.has(key(q, r)) && (!R || !nearBlock(q, r, R)) && DIRS.some(([a, b]) => { const t = tiles.get(key(q + a, r + b)); return !!t && !blocked(t); });
+  const candAt = (q, r, R) => !(S && S.cave && S.cave.town) && !tiles.has(key(q, r)) && (!R || !nearBlock(q, r, R)) && DIRS.some(([a, b]) => { const t = tiles.get(key(q + a, r + b)); return !!t && !blocked(t); });
   function lockCheck() {   // only hexes you can actually walk to count: flood out from where you stand
     lockDirty = false; const st = tiles.get(key(guy.q, guy.r)); if (!st) { lockLvl = LOCKR; return; }
     const seen = new Set([key(st.q, st.r)]), reach = [st];
@@ -784,7 +784,7 @@
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 92;
+  const BUILD = 93;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -854,7 +854,7 @@
     }
     return g;
   }
-  const gearDesc = (g) => [['atk','ATK +'],['def','DEF +'],['hp','HP +'],['mp','MP +'],['crit','Crit +'],['flee','Flee +']].filter(a => g[a[0]]).map(a => a[1] + g[a[0]] + (a[0] === 'crit' || a[0] === 'flee' ? '%' : '')).join(', ');
+  const gearDesc = (g) => (g.el ? ELS[g.el].n + ' ' + ['', 'I', 'II', 'III'][g.elv || 1] + ', ' : '') + [['atk','ATK +'],['def','DEF +'],['hp','HP +'],['mp','MP +'],['crit','Crit +'],['flee','Flee +']].filter(a => g[a[0]]).map(a => a[1] + g[a[0]] + (a[0] === 'crit' || a[0] === 'flee' ? '%' : '')).join(', ');
   const gpower = (g) => g ? g.atk + g.def + g.hp / 4 + g.mp / 4 + g.crit / 3 + g.flee / 5 : 0;
 
   // monsters scale with both how far you have explored and your own level
@@ -894,7 +894,7 @@
     if (d >= 15) w.push(['trap', 2 + Math.min(4, d / 50)]);
     if (d >= 16) w.push(['boulder', 1.5]);
     if (d >= 18) w.push(['ice', 1.6], ['lake', 1.4]);
-    if (d >= 20) w.push(['merchant', .5], ['vault', 1]);
+    if (d >= 20) w.push(['vault', 1]);
     if (d >= 25) w.push(['crystal', 1.3]);
     if (d >= 40) w.push(['cdoor', .8]);
     return wpick(w);
@@ -910,7 +910,7 @@
     return rnd() < need;
   }
   // shrines, shops, smiths and hirelings keep their distance: none spawns within 4 hexes of another
-  const SPECIAL = { shrine: 1, merchant: 1, smith: 1, hireling: 1 };
+  const SPECIAL = { shrine: 1, merchant: 1, smith: 1, hireling: 1, town: 1 };
   function nearSpecial(q, r, rad) {
     rad = rad || 4;
     for (let dq = -rad; dq <= rad; dq++) for (let dr = Math.max(-rad, -dq - rad); dr <= Math.min(rad, -dq + rad); dr++) { const t = tiles.get(key(q + dq, r + dr)); if (t && SPECIAL[t.type]) return true; }
@@ -923,9 +923,8 @@
     if (!S.boss && d >= S.nextBoss) type = 'lair';
     else if (S.boss && !S.boss.open && S.boss.forced.length && d >= S.boss.nextForce) { type = S.boss.forced.shift(); S.boss.nextForce = d + 2 + ri(0, 1); }
     else if (far && shrineDue(d)) { type = 'shrine'; S.nextShrine = 1e9; S.lastShrine = d; }
-    else if (far && d >= S.nextShop && d - S.lastShrine >= 3) { type = 'merchant'; S.nextShop = d + ri(45, 70); }
+    else if (far && !S.cave && d >= S.nextShop && d - S.lastShrine >= 3) { type = 'town'; S.nextShop = d + ri(40, 60); }
     else if (far && unlocked('hire') && d >= (S.nextHire || 1e9) && d >= 14 && d - S.lastShrine >= 3) { type = 'hireling'; S.nextHire = d + ri(75, 120); }
-    else if (far && unlocked('smith') && d >= (S.nextSmith || 1e9) && d >= 22 && d - S.lastShrine >= 3) { type = 'smith'; S.nextSmith = d + ri(95, 150); }
     else if (d === 2 && !P.eq.weapon) { type = 'gear'; t.loot.push(makeGear(0, 0, 'weapon')); }
     else if (d === 8 && !Object.keys(P.spells).length) type = 'rune';
     else if (!S.caveSeen && d >= S.firstCave) type = 'cave';
@@ -957,6 +956,7 @@
       case 'cdoor': t.type = type; addDue(['crystal', 'crystal']); break;
       case 'hireling': t.type = type; t.hire = makeHireling(d); break;
       case 'smith': t.type = type; break;
+      case 'town': t.type = type; t.tn = townName(); break;
       case 'merchant': t.type = type; t.stock = [
         { it: { kind: 'item', id: 'hpot' }, price: 12 + Math.floor(d / 10) },
         { it: { kind: 'item', id: pick(['mpot', 'bomb', 'cooked', 'torch', 'rope', 'smoke']) }, price: 10 + Math.floor(d / 12) },
@@ -1014,19 +1014,86 @@
   }
   function exitCave(silent, collapse) {
     const c = S.cave; if (!c) return;
-    const caveTiles = tiles, caveMons = mons, keep = c.realm ? 1 : collapse ? 0 : keepVisits();
+    const caveTiles = tiles, caveMons = mons, keep = c.realm || c.town ? 1 : collapse ? 0 : keepVisits();
     tiles = c.saved.tiles; mons = c.saved.mons; particles = [];
     const ent = tiles.get(key(c.entrance.q, c.entrance.r)), ek = c.realm ? 'realm' : key(c.entrance.q, c.entrance.r); S.caves = S.caves || {};
-    if (ent && keep > 0) { delete c.saved; S.caves[ek] = { c, tiles: caveTiles, mons: caveMons }; ent.visits = c.realm ? 0 : keep; }
+    if (ent && keep > 0) { delete c.saved; S.caves[ek] = { c, tiles: caveTiles, mons: caveMons }; ent.visits = c.realm || c.town ? 0 : keep; }
     else { delete S.caves[ek]; if (ent) { ent.visits = 0; if (!c.realm) ent.type = 'cavedone'; } }
     for (const h of c.petHomes) { const ht = stayTile(h.q, h.r); if (ht) { ht.type = 'bearfriend'; ht.animal = h.kind || 'bear'; ht.petLvl = h.lvl || 1; } }
     S.cave = null;
     guy.q = c.entrance.q; guy.r = c.entrance.r; const w = toWorld(guy.q, guy.r); guy.x = w.x; guy.y = w.y; guy.mv = null; guy.target = null; guy.pending = null; guy.prev = null;
     if (pet) { pet.q = guy.q; pet.r = guy.r; pet.x = w.x - 10; pet.y = w.y; }
     cam.x = w.x; cam.y = w.y - 10; flash = .6; lockDirty = true;
-    if (!silent) toast(keep > 0 ? 'You climb back into the light. The ' + (c.realm ? 'gate' : 'cave') + ' stays open for ' + keep + ' more visit' + (keep === 1 ? '' : 's') + '.' : c.realm ? 'You step back to the shrine. The realm waits for your return.' : 'You climb back into the light. The cave rumbles and collapses behind you.');
+    if (!silent) toast(c.town ? 'You leave ' + c.name + '. It will be here when you come back.' : keep > 0 ? 'You climb back into the light. The ' + (c.realm ? 'gate' : 'cave') + ' stays open for ' + keep + ' more visit' + (keep === 1 ? '' : 's') + '.' : c.realm ? 'You step back to the shrine. The realm waits for your return.' : 'You climb back into the light. The cave rumbles and collapses behind you.');
     hudDirty = true;
   }
+  // ---------- towns: a safe little village you step into like a cave. It stays put, and its shops restock as you travel ----------
+  const TOWNB = {
+    store:     { n: 'General Store', roof: ['#2a0a0a', '#5a1818', '#962a24', '#cc4a34', '#f07a50'], acc: ['#341a06', '#70400e', '#b87414', '#eeb42c', '#ffe88a'], tip: 'General Store: supplies, gear and tomes' },
+    spellshop: { n: 'Spell Shop', roof: ['#0a0a2a', '#1a2060', '#2a3aa0', '#4a6ad8', '#8ab0ff'], acc: ['#0a2a5a', '#1a5aa8', '#3a9aff', '#9ad8ff', '#ffffff'], tower: 1, tip: 'Spell Shop: spend spell points, buy magic' },
+    smith:     { n: 'Blacksmith', tip: 'Blacksmith: reforge, sharpen and plate gear' },
+    enchanter: { n: 'Enchanter', roof: ['#1a0828', '#3a1458', '#6a2898', '#a050d0', '#e0a0ff'], acc: ['#3a0848', '#7a1a8a', '#c040e0', '#f090ff', '#ffffff'], tower: 1, tip: 'Enchanter: give your weapon an element' },
+    alchemist: { n: 'Alchemist', roof: ['#0a2410', '#16481e', '#2a7a34', '#4ab04a', '#9ae07a'], acc: ['#0a3a1a', '#1a7a3a', '#3ad870', '#a0ffb0', '#ffffff'], tip: 'Alchemist: potions and bombs' },
+    stable:    { n: 'Stable', roof: ['#24160a', '#4a2e14', '#7a4e22', '#a87634', '#d8a85a'], acc: ['#4a3a10', '#8a6a1a', '#d8b03a', '#f8e07a', '#fff6c8'], wood: 1, tip: 'Stable: animal companions, feed and care' },
+    fletcher:  { n: 'Fletcher', roof: ['#0e200e', '#1e3c1a', '#33602a', '#4e8a3a', '#7ab85a'], acc: ['#3a0a0a', '#8a1a1a', '#e03a3a', '#ff9a8a', '#ffffff'], wood: 1, tip: 'Fletcher: bows and arrows' },
+    jeweler:   { n: 'Jeweler', roof: ['#06262a', '#0e4a52', '#1a7a86', '#3ab8c4', '#9af0f8'], acc: ['#0a2a4a', '#1a5a8a', '#3aa8e0', '#9ae8ff', '#ffffff'], tip: 'Jeweler: rings and crystal beacons' },
+    inn:       { n: 'Inn', roof: ['#2a1206', '#5a2a0e', '#9a4a16', '#d0782a', '#f8b060'], acc: ['#3a1a04', '#8a4a0a', '#ff9a2a', '#ffd88a', '#ffffff'], big: 1, tip: 'Inn: rest to full health and magic' },
+    fence:     { n: 'Fence', roof: ['#100e14', '#201c28', '#34303e', '#4c4858', '#706a80'], acc: ['#1a0a24', '#3a1450', '#6a2a8a', '#a060c0', '#e0b0ff'], tip: 'Fence: pays more for your loot, sells odd things' },
+  };
+  const TOWN_EXTRA = ['alchemist', 'stable', 'fletcher', 'jeweler', 'inn', 'fence'];
+  const SHOPK = { merchant: 1, store: 1, spellshop: 1, alchemist: 1, stable: 1, fletcher: 1, jeweler: 1, inn: 1, fence: 1, enchanter: 1 };
+  const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const townName = () => pick(['Ashford', 'Brightwater', 'Copperhill', 'Duskmere', 'Emberfall', 'Fernwick', 'Glimmerdale', 'Hollowbrook', 'Ironvale', 'Juniper Cross', 'Kettlebridge', 'Larkspur', 'Mossgate', 'Northwind', 'Oakhaven', 'Pebblebrook', 'Quillstone', 'Ravenmoor', 'Starfall', 'Thornbury', 'Umberlee', 'Violet Rest', 'Willowmere', 'Yarrowdell']);
+  function townStock(type, d) {
+    const it = (id, price) => ({ it: { kind: 'item', id }, price }), gear = (b, slot) => { const g = makeGear(d, b, slot); return { it: g, price: 25 + g.tier * 18 + (b > 1 ? 40 : 0) }; };
+    switch (type) {
+      case 'store': return [it('hpot', 12 + Math.floor(d / 10)), it(pick(['torch', 'rope', 'bridge']), 10 + Math.floor(d / 12)), it('cooked', 6 + Math.floor(d / 20)),
+        ...(rnd() < .45 ? [it('pack', 70 + Math.floor(d / 2))] : []), gear(1), gear(1), ...(rnd() < .55 ? [{ special: 'tome', price: 90 + Math.floor(d * 1.2) }] : []),
+        ...(d >= 30 && rnd() < .16 ? [{ special: 'respec', price: 240 + Math.floor(d * 2) }] : [])];
+      case 'spellshop': return [it('mpot', 12 + Math.floor(d / 10)), it('mpot', 12 + Math.floor(d / 10)), ...(rnd() < .6 ? [{ special: 'scroll', price: 140 + Math.floor(d * 1.3) }] : [])];
+      case 'alchemist': return [it('hpot', 11 + Math.floor(d / 11)), it('hpot', 11 + Math.floor(d / 11)), it('mpot', 11 + Math.floor(d / 11)), it('frost', 16 + Math.floor(d / 10)), it('smoke', 14 + Math.floor(d / 12)), it('bomb', 12 + Math.floor(d / 12)),
+        ...(d >= 40 ? [it('crbomb', 45 + Math.floor(d / 5))] : []), ...(rnd() < .5 ? [it('stew', 14 + Math.floor(d / 12))] : [])];
+      case 'fletcher': return [...(countOf('bow', true) ? [] : [it('bow', 30 + Math.floor(d / 6))]), { special: 'ammo', id: 'arrow', n: 10, price: 14 + Math.floor(d / 12), keep: 1 },
+        { special: 'ammo', id: 'farrow', n: 5, price: 22 + Math.floor(d / 10), keep: 1 }, { special: 'ammo', id: 'iarrow', n: 5, price: 22 + Math.floor(d / 10), keep: 1 }, { special: 'ammo', id: 'parrow', n: 5, price: 24 + Math.floor(d / 10), keep: 1 }];
+      case 'jeweler': return [gear(1, 'ring'), gear(1, 'ring'), gear(2, 'ring'), it('beacon', 90 + Math.floor(d / 3)), it('crystal', 28 + Math.floor(d / 10))];
+      case 'stable': return [{ special: 'petheal', price: 10 + Math.floor(d / 10), keep: 1 }, { special: 'adopt', price: 60 + Math.floor(d / 2) }, it('meat', 5 + Math.floor(d / 25)), it('meat', 5 + Math.floor(d / 25)), it('cooked', 7 + Math.floor(d / 20))];
+      case 'inn': return [{ special: 'rest', price: 10 + Math.floor(d / 6), keep: 1 }, it('stew', 12 + Math.floor(d / 12)), it('cooked', 6 + Math.floor(d / 20))];
+      case 'fence': return [...(S.keyDue || rnd() < .5 ? [it('key', 160 + Math.floor(d))] : []), it('smoke', 18 + Math.floor(d / 10)), gear(2), ...(rnd() < .4 ? [it('beacon', 110 + Math.floor(d / 3))] : [])];
+      default: return [];
+    }
+  }
+  function restockTown(c) { for (const t of tiles.values()) if (TOWNB[t.type] && t.type !== 'smith') t.stock = townStock(t.type, c.d + Math.max(0, S.revealed - c.d) * .6); c.stockAt = S.revealed; }
+  function enterTown(t) {
+    S.caves = S.caves || {}; const k = key(t.q, t.r), old = S.caves[k]; let c;
+    if (old) {
+      delete S.caves[k]; c = old.c; c.entrance = { q: t.q, r: t.r }; c.saved = { tiles, mons }; S.cave = c; tiles = old.tiles; mons = old.mons; particles = [];
+      if (S.revealed - (c.stockAt || 0) >= 30) { restockTown(c); toast('Welcome back to ' + c.name + '. The shops have new goods.'); } else toast('Welcome back to ' + c.name + '.');
+    } else {
+      c = { town: true, name: t.tn || townName(), entrance: { q: t.q, r: t.r }, saved: { tiles, mons }, d: S.revealed, n: 0, max: 0, guardAt: 0, guard: null, petHomes: [], braced: 0, realm: false };
+      S.cave = c; stats.towns = (stats.towns || 0) + 1; tiles = new Map(); mons = new Map(); particles = [];
+      const bs = shuffle(['store', 'spellshop', 'smith', 'enchanter', ...shuffle(TOWN_EXTRA).slice(0, 2)]), mk = (q, r, type) => tiles.set(key(q, r), { q, r, type, born: gt, phase: hd(q, r) * .45, loot: [], town: true });
+      mk(0, 0, 'towngate'); DIRS.forEach(([a, b], i) => mk(a, b, bs[i]));
+      for (let q = -2; q <= 2; q++) for (let r = -2; r <= 2; r++) if (hd(q, r) === 2) { mk(q, r, 'road'); if (rnd() < .4) tiles.get(key(q, r)).lamp = 1; }
+      restockTown(c);
+      toast('You enter the town of ' + c.name + '. Walk onto a building to visit it. Nothing hunts you here.');
+    }
+    guy.q = 0; guy.r = 0; guy.x = 0; guy.y = 0; guy.mv = null; guy.target = null; guy.pending = null; guy.prev = null;
+    if (pet) { pet.q = 0; pet.r = 0; pet.x = -10; pet.y = 0; }
+    cam.x = 0; cam.y = -10; flash = .4; bagSel = null; lockDirty = true; hudDirty = true;
+  }
+  // ---------- enchanter: give the equipped weapon an element (costs essence and gold) ----------
+  const ROMAN = ['', 'I', 'II', 'III'];
+  const enchCost = (g, el) => { const lv = g.el === el ? (g.elv || 1) + 1 : 1; return { lv, ess: [0, 3, 6, 10][lv], gold: Math.round((40 + gpower(g) * 4) * lv) }; };
+  function enchant(el) {
+    const g = P.eq.weapon; if (!g) return toast('Equip a weapon first');
+    const c = enchCost(g, el); if (c.lv > 3) return toast('That enchantment is already as strong as it gets');
+    if ((P.ess[el] || 0) < c.ess || P.gold < c.gold) return toast('You need ' + c.ess + ' ' + ELS[el].n.toLowerCase() + ' essence and ' + c.gold + ' gold');
+    P.ess[el] -= c.ess; P.gold -= c.gold; const was = g.el && g.el !== el ? g.el : null; g.el = el; g.elv = c.lv; hudDirty = true;
+    const w = toWorld(guy.q, guy.r); burst(w.x, w.y - 14, 30, [ELS[el].col, '#ffffff'], 50, -40, 20); flash = .3;
+    toast(g.name + ' is now ' + ELS[el].n + ' ' + ROMAN[c.lv] + '!' + (was ? ' (the old ' + ELS[was].n.toLowerCase() + ' magic is gone)' : ''));
+  }
+  // an enchanted weapon hits a weak monster harder with each level
+  const wElX = (g, m) => { const e = elemX(g.el, m, true); if (!e) return null; return e.weak ? Object.assign({}, e, { x: 1.25 + .1 * (g.elv || 1) }) : e; };
   function genCaveTile(q, r) {
     const c = S.cave, d = c.d + c.n;
     const rl = !!c.realm, t = { q, r, type: rl ? 'rfloor' : 'cfloor', born: gt, phase: (Math.abs(q) + Math.abs(r) + Math.abs(q + r)) * 0.45, loot: [], cave: true, realm: rl };
@@ -1421,7 +1488,10 @@
       water();
     }
     if (t.type === 'hireling' && t.hire) { const hh = t.hire; A.push({ label: 'Talk to ' + hh.name, sub: hh.cls + ' · HP ' + hh.max + ' ATK ' + hh.atk + ' DEF ' + hh.def + ' · ' + hh.rate + ' gold per tile', hot: true, off: P.hire && 'You already employ ' + P.hire.name, run() { askHire('new', t); } }); }
-    if (t.type === 'smith') A.push({ label: 'Visit the blacksmith', sub: 'reforge gear: up to +' + upCap() + ' each', hot: true, run() { openSmith(); } });
+    if (t.type === 'smith') A.push({ label: 'Visit the blacksmith', sub: 'reforge gear: up to +' + upCap() + ' each', hot: true, off: t.town && !unlocked('smith') && 'The smith takes no work yet: ' + lockMsg('smith').toLowerCase(), run() { openSmith(); } });
+    if (t.type === 'town') A.push({ label: 'Enter ' + (S.caves && S.caves[key(t.q, t.r)] ? S.caves[key(t.q, t.r)].c.name : t.tn || 'the town'), sub: 'shops, a blacksmith and an enchanter · safe from monsters', hot: true, run() { enterTown(t); } });
+    if (t.type === 'towngate' && S.cave && S.cave.town) A.push({ label: 'Leave ' + S.cave.name, sub: 'the town stays here for your return', hot: true, run() { exitCave(); } });
+    if (TOWNB[t.type] && t.type !== 'smith') A.push({ label: 'Visit the ' + TOWNB[t.type].n.toLowerCase(), sub: TOWNB[t.type].tip.replace(/^[^:]+: /, ''), hot: true, run() { openShop(); } });
     if (t.type === 'merchant') A.push({ label: 'Open shop', sub: t.stock.length + ' for sale · sell your spare items', hot: true, run() { openShop(); } });
     const gearL = t.loot.filter(x => x.kind === 'gear'), gearN = gearL.length, gp = (g) => { const cur = g.slot === 'ring' ? (gpower(P.eq.ring1) <= gpower(P.eq.ring2) ? P.eq.ring1 : P.eq.ring2) : P.eq[g.slot]; return gpower(g) - gpower(cur); };
     const bestG = gearN ? gearL.reduce((a, b) => gp(b) > gp(a) ? b : a) : null;
@@ -1693,7 +1763,7 @@
     wtxt.push({ x: guy.x, y: guy.y - 26, txt: '+' + (P.hp - b), col: '#7dff8f', t: gt }); burst(guy.x, guy.y - 12, 16, ['#7dff8f', '#ffffff'], 25, -30, 0); hudDirty = true; if (!B) roamTick();
   }
   function castRecall() {
-    if (S.cave) return toast('The magic cannot reach through solid rock. Climb out first');
+    if (S.cave) return toast(S.cave.town ? 'Leave the town first, through its gate' : 'The magic cannot reach through solid rock. Climb out first');
     const t = S.cp; if (!t || !tiles.has(key(t.q, t.r))) return toast('You have no shrine to return to yet');
     if (guy.q === t.q && guy.r === t.r) return toast('You are already at your shrine');
     if (P.mp < SPELLS.recall.cost) return toast('Not enough magic');
@@ -1972,7 +2042,7 @@
       else {
         const crit = rnd() * 100 < Math.min(85, 6 + gsum('crit') + 4 * sk('crit'));
         if (crit) fx('CRIT', 'm', '#ffe14a');
-        const w = P.eq.weapon, wx = w && w.el ? elB(w.el, m, true) : 1;
+        const w = P.eq.weapon, wx = w && w.el ? (() => { const e = wElX(w, m); if (!e) return 1; fx(e.tag, 'm', e.col); if (B.fx.length) Object.assign(B.fx[B.fx.length - 1], { tag: 1, dx: 22 }); B.elNote = e.weak ? m.name + ' is weak to ' + ELS[w.el].n.toLowerCase() + '!' : m.name + ' resists ' + ELS[w.el].n.toLowerCase() + '.'; return e.x; })() : 1;
         const d = hitMon((pAtk() * (.85 + .3 * rnd()) - mdef(m) * .5) * (crit ? 1.8 : 1) * wx, crit ? '#ffe14a' : w && w.el ? ELS[w.el].col : '#ffffff');
         blog((crit ? 'CRITICAL! ' : '') + 'You hit ' + m.name + ' for ' + d + '.' + elNote());
       }
@@ -2445,6 +2515,7 @@
   const TP = {
     grass:  { top: ['#1c8448','#2caa4a','#56cc4c','#96ea5c'], lip: '#1c7c44', ...SOIL, deco: 'grass', roots: 1 },
     dirt:   { top: ['#70462e','#8c5c34','#aa7842','#cea05e'], lip: '#5e3a28', ...SOIL, deco: 'dirt' },
+    cobble: { top: ['#5a4e44','#766858','#968670','#c4b294'], lip: '#4a4036', side: ['#30364e','#424a64','#58627c'], dots: '#242840', rock: ['#4c5068','#363a50','#24263a'], deco: 'stone' },
     stone:  { top: ['#4a5270','#666f8a','#8a94a8','#b8c2cc'], lip: '#424a64', side: ['#30364e','#424a64','#58627c'], dots: '#242840', rock: ['#4c5068','#363a50','#24263a'], deco: 'stone' },
     water:  { top: ['#1856bc','#2278e0','#38a2f4','#80d2ff'], lip: '#1c7c44', ...SOIL, deco: 'water', roots: 1, foam: '#eafaff' },
     deep:   { top: ['#10288a','#163aa8','#1e54c4','#3c80e4'], lip: '#1c7c44', ...SOIL, deco: 'water', roots: 1, foam: '#bfe6ff' },
@@ -2463,7 +2534,10 @@
       case 'river': return 'water';
       case 'lake': case 'lakeraft': return 'deep';
       case 'stone': case 'wall': case 'vault': case 'boulder': case 'ore': case 'flint': case 'cave': case 'cavelit': case 'cliff': case 'cliffup': return 'stone';
-      case 'merchant': case 'rubble': case 'smith': return 'dirt';
+      case 'merchant': case 'rubble': return 'dirt';
+      case 'smith': return t.town ? 'cobble' : 'dirt';
+      case 'road': case 'towngate': return 'cobble';
+      case 'town': return 'grass';
       case 'hireling': return 'grass';
       case 'trap': return t.sprung ? 'dirt' : 'grass';
       case 'campfire': return 'dirt';
@@ -2476,7 +2550,7 @@
       case 'cfloor': case 'stalag': case 'shrooms': case 'bones': case 'bonesdone': case 'den': case 'dendone': case 'caveexit': case 'gemvein': return 'cave';
       case 'cavedone': return 'stone';
       case 'sigil': case 'brazier': return 'stone';
-      default: return t.cave ? 'cave' : t.ash ? 'burnt' : 'grass';
+      default: return TOWNB[t.type] ? 'cobble' : t.cave ? 'cave' : t.ash ? 'burnt' : 'grass';
     }
   };
   const varOf = (t) => Math.floor(hash(t.q * 7.13 + t.r * 13.7) * 4);
@@ -2747,7 +2821,12 @@
         for (let y = 0; y < 7; y++) for (let x = 0; x < 5; x++) if (QM[y][x] === '1') { px(cx - 5 + x * 2 + 1, cy - 22 + y * 2 + oy + 1, 2, 2, '#000'); px(cx - 5 + x * 2, cy - 22 + y * 2 + oy, 2, 2, c); } } break;
       case 'trap': if (t.sprung) { const a = clamp(3 - (gt - (t.sprungAt || 0)), 0, 1); G.globalAlpha = a; ob('spikes', 32, 14, 16, 10, fSpikes, cx, cy + 2); G.globalAlpha = 1; } break;
       case 'hireling': if (t.hire) { drawHuman(cx, cy + 4, t.hire.cls, 1, 0); const b = Math.sin(gt * 4) * 2; glow(cx, cy - 36 + b, 12, '#ffe14a', .35); text('!', cx, cy - 44 + b, '#ffe14a', 1.6); } break;
-      case 'smith': ob('smith', 74, 62, 32, 56, () => {}, cx, cy + 4); glow(cx + 17, cy - 14, 24, '#ff8a2a', .4 + .15 * Math.sin(gt * 9)); break;
+      case 'town': ob('townhex', 60, 46, 30, 40, () => {}, cx, cy + 4); glow(cx, cy - 10, 30, '#ffb04a', .25 + .05 * Math.sin(gt * 2)); tlabels.push([t.tn || 'Town', cx, cy + 10, '#ffe9a0', .75]); break;
+      case 'towngate': ob('towngate', 40, 42, 20, 38, () => {}, cx, cy + 4); glow(cx - 13, cy - 30, 14, '#ff9a2a', .4); glow(cx + 13, cy - 30, 14, '#ff9a2a', .4); tlabels.push(['Exit', cx, cy + 12, '#ffe9a0', .7]); break;
+      case 'road': if (t.lamp) { ob('lamp', 10, 28, 5, 26, () => {}, cx + 12, cy + 2); glow(cx + 12, cy - 24, 16, '#ffb04a', .45 + .05 * Math.sin(gt * 3 + t.q)); } break;
+      case 'store': case 'spellshop': case 'enchanter': case 'alchemist': case 'stable': case 'fletcher': case 'jeweler': case 'inn': case 'fence': {
+        const b = TOWNB[ty]; ob('bld_' + ty, 56, 60, 28, 54, () => {}, cx, cy + 4); glow(cx - 18, cy - (b.tower ? 34 : 22), 14, b.acc[3], .5 + .1 * Math.sin(gt * 3)); tlabels.push([b.n, cx, cy + 12, '#ffe9a0', .7]); } break;
+      case 'smith': if (t.town) tlabels.push(['Blacksmith', cx, cy + 12, '#ffe9a0', .7]); ob('smith', 74, 62, 32, 56, () => {}, cx, cy + 4); glow(cx + 17, cy - 14, 24, '#ff8a2a', .4 + .15 * Math.sin(gt * 9)); break;
       case 'merchant': ob('tent', 46, 36, 23, 33, fTent, cx, cy + 3); if (Math.floor(gt * 2) % 5 === 0) px(cx + 8, cy - 8, 1, 1, '#ffffff'); break;
       case 'shrine': { ob('shrine', 28, 32, 14, 29, fShrine, cx - 13, cy + 1); ob('stash', 24, 26, 12, 18, fChest(false, true), cx + 18, cy + 5);
         const on = S.cp === t, bob = Math.round(Math.sin(gt * 2.5) * 1.5), fy = cy - 31 + bob;
@@ -3061,6 +3140,11 @@
     else if ((m = /^flint(\d+)$/.exec(k))) s = shardSpec(+m[1], ['#08080e', '#16161f', '#262634', '#3c3c50', '#60607a', '#9a9ab8'], 0);
     else if ((m = /^crys(\d+)$/.exec(k))) s = shardSpec(+m[1] + 1, CRYR, .3);
     else if (k === 'smith') s = smithSpec();
+    else if (k.startsWith('bld_')) s = houseSpec(TOWNB[k.slice(4)]);
+    else if (k === 'townhex') s = { w: 64, h: 50, ax: 32, ay: 42, f: .9, prims: [...miniHouse(-14, -3, TOWNB.store.roof, .72), ...miniHouse(14, -5, TOWNB.spellshop.roof, .62, 1), ...miniHouse(0, 8, TOWNB.inn.roof, .78)] };
+    else if (k === 'towngate') s = { w: 44, h: 46, ax: 22, ay: 40, f: .9, prims: [{ x: -13, y: -15, rx: 4, ry: 15, rz: 4, p: 4, c: STONER, tex: .3 }, { x: 13, y: -15, rx: 4, ry: 15, rz: 4, p: 4, c: STONER, tex: .3 },
+      { x: 0, y: -32, rx: 17, ry: 3.4, rz: 5, p: 4, c: WOODR, tex: .3 }, { x: 0, y: -37, rx: 7, ry: 3, rz: 1, z: 2, p: 4, c: GOLDR }, { x: -13, y: -32, rx: 2, ry: 2, rz: 2, z: 4, c: ['#3a1a04', '#8a4a0a', '#ff9a2a', '#ffd88a', '#ffffff'], em: .7 }, { x: 13, y: -32, rx: 2, ry: 2, rz: 2, z: 4, c: ['#3a1a04', '#8a4a0a', '#ff9a2a', '#ffd88a', '#ffffff'], em: .7 }] };
+    else if (k === 'lamp') s = { w: 12, h: 30, ax: 6, ay: 28, f: .85, prims: [{ x: 0, y: -12, rx: .9, ry: 12, rz: .9, p: 3, c: STEELR }, { x: 0, y: -25, rx: 2.4, ry: 2.6, rz: 2.4, p: 3, c: ['#3a1a04', '#8a4a0a', '#ff9a2a', '#ffd88a', '#ffffff'], em: .8 }] };
     else if (k === 'chest') s = chestSpec(false); else if (k === 'chestO') s = chestSpec(true);
     else if (k === 'stash') s = chestSpec(false, ['#140a24', '#2e1450', '#4a2478', '#6e3aa8', '#9a62d0']);
     else if (k === 'rune') s = { w: 24, h: 34, ax: 12, ay: 30, f: .85, prims: [{ x: 0, y: -1.5, rx: 8, ry: 2.5, rz: 6, c: STONER }, { x: 0, y: -13, rx: 6, ry: 12, rz: 4, p: 2.8, c: ['#14122a', '#26244a', '#3c3a68', '#58568a', '#7c7aaa', '#a8a6cc'], tex: .3 }] };
@@ -3672,9 +3756,11 @@
     cliffup: 'Clifftop lookout', lake: 'Deep lake: needs a raft', lakeraft: 'Your raft on the lake', cdoor: 'Crystal door: needs a crystal key', rubble: 'Rubble', lakeice: 'Frozen lake: safe to walk on', cfloor: 'Cave floor', stalag: 'Stalagmites', shrooms: 'Glowcap mushrooms: food', pool: 'Underground pool: water and blind fish', bones: 'Remains of a lost explorer', bonesdone: 'Searched remains',
     gemvein: 'SPACE GEM vein! A pickaxe makes mining it safe', den: 'Guardian den', dendone: 'The guardian\'s empty den', caveexit: 'Rope back to the surface', cavedone: 'A collapsed cave', cavelit: 'Lit cave entrance: step on it to go inside',
     lair: 'Boss lair', lairdone: 'A conquered lair', sigil: 'Sigil stone', brazier: 'Boss brazier: light it with a torch or wood + flint' };
+  Object.assign(TIPS, { town: 'A town: step inside to shop, reforge and enchant. Safe from monsters', towngate: 'Town gate: leave the town', road: 'Town street' }); for (const k in TOWNB) if (k !== 'smith') TIPS[k] = TOWNB[k].tip;
   let lastTip = '';
   Object.assign(TIPS, { hireling: 'Traveller for hire: fights beside you for wages', smith: 'Blacksmith: spend gold to reforge your gear' });
   function setTip(s) { if (s !== lastTip) { lastTip = s; $('tipText').textContent = s; $('tipText').style.display = s ? 'inline' : 'none'; } }
+  const tlabels = [];   // town signs are drawn last so buildings in front never hide them
   function flushGlows() {
     if (!glows.length) return;
     G.save(); G.globalCompositeOperation = 'lighter';
@@ -3710,9 +3796,9 @@
     const { ox, oy } = view();
     G = ctx; ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0); ctx.imageSmoothingEnabled = false; texPump(TQ.length > 30 ? 16 : 9); if (!TQ.length) warmPump(B ? 2 : 5);
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-    if (S.cave) { ctx.fillStyle = S.cave.realm ? '#140a2a' : '#060508'; ctx.fillRect(0, 0, W, H); for (let i = 0; i < 40; i++) { const x = Math.floor(((hash(i) * W * 1.3 - cam.x * .05) % W + W) % W), y = Math.floor(((hash(i + 40) * H * 1.3 - cam.y * .05 + gt * (4 + hash(i) * 8)) % H + H) % H); ctx.fillStyle = S.cave.realm ? '#9a7ae0' : '#2a2a3a'; ctx.fillRect(x, y, 1, 2); } }
+    if (S.cave && !S.cave.town) { ctx.fillStyle = S.cave.realm ? '#140a2a' : '#060508'; ctx.fillRect(0, 0, W, H); for (let i = 0; i < 40; i++) { const x = Math.floor(((hash(i) * W * 1.3 - cam.x * .05) % W + W) % W), y = Math.floor(((hash(i + 40) * H * 1.3 - cam.y * .05 + gt * (4 + hash(i) * 8)) % H + H) % H); ctx.fillStyle = S.cave.realm ? '#9a7ae0' : '#2a2a3a'; ctx.fillRect(x, y, 1, 2); } }
     else if (nebula) { const nx = -60 - clamp(cam.x * .02, -50, 50), ny = -60 - clamp(cam.y * .02, -50, 50); drawHi(nebula, nx, ny, nebula.uw, nebula.uh); if (planetC) lpFeet(planetC, nx + planetC.px, ny + planetC.py); if (moonC) lpFeet(moonC, nx + moonC.px, ny + moonC.py); }
-    if (!S.cave) for (const s of stars) { const tw = .5 + .5 * Math.sin(gt * s.sp + s.b * 20); if (tw < .15 && s.b < .5) continue;
+    if (!S.cave || S.cave.town) for (const s of stars) { const tw = .5 + .5 * Math.sin(gt * s.sp + s.b * 20); if (tw < .15 && s.b < .5) continue;
       const x = Math.floor(((s.x * W - cam.x * s.d) % W + W) % W), y = Math.floor(((s.y * H - cam.y * s.d) % H + H) % H);
       ctx.globalAlpha = .35 + .65 * s.b * tw; ctx.fillStyle = s.c; ctx.fillRect(x, y, s.s * .55, s.s * .55);
       if (s.s === 2 && tw > .85) { ctx.fillRect(x - .9, y + .37, 2.9, .36); ctx.fillRect(x + .37, y - .9, .36, 2.9); } }
@@ -3805,11 +3891,12 @@
         for (let i = 4; i >= 0; i--) { const tq = clamp(p - i * .05, 0, 1), tx = f.x0 + (f.x1 - f.x0) * tq, ty = f.y0 + (f.y1 - f.y0) * tq - Math.sin(tq * Math.PI) * 18; px(tx + ox - 1, ty + oy - 1, 3 - Math.floor(i / 2), 3 - Math.floor(i / 2), cols[Math.min(2, Math.floor(i / 2))]); }
         px(x + ox - 2, y + oy - 2, 5, 5, cols[0]); px(x + ox - 1, y + oy - 1, 3, 3, cols[2]); glow(x + ox, y + oy, 18, SPCOL[f.k], .7); }
     }
+    for (const l of tlabels) text(l[0], l[1], l[2], l[3], l[4]); tlabels.length = 0;
     wtxt = wtxt.filter(w => gt - w.t < 1.1);
     for (const w of wtxt) { const p = gt - w.t; text(w.txt, Math.round(w.x + ox), Math.round(w.y + oy - p * 14), w.col, 1); }
     for (const p of particles) { G.globalAlpha = clamp(p.life / (p.max || 1) * 1.5, 0, 1); px(p.x + ox, p.y + oy, p.s, p.s, p.col); }
     G.globalAlpha = 1;
-    if (S.cave) {
+    if (S.cave && !S.cave.town) {
       if (!darkC || darkC.width !== W || darkC.height !== H) darkC = mkC(W, H);
       const g = darkC.getContext('2d'), sx = Math.round(guy.x) + ox, sy = Math.round(guy.y) + oy - 10, fl = 1 + .03 * Math.sin(gt * 9) + .02 * Math.sin(gt * 23);
       g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, W, H); g.fillStyle = 'rgba(2,2,8,0.86)'; g.fillRect(0, 0, W, H);
@@ -3978,7 +4065,8 @@
       (pet ? '<div class="call bear"><b>' + petName().replace(/^./, c => c.toUpperCase()) + ' buddy</b> · HP ' + pet.hp + ' / ' + pet.max + '</div>' : '') +
       (P.charm ? '<div class="call bear"><b>\u2665 ' + P.charm.name + '</b> (charmed) · HP ' + P.charm.hp + ' / ' + P.charm.max + '<br>' + Math.max(0, P.charm.left) + ' tiles of charm left</div>' : '') +
       (P.hire ? '<div class="call bear"><b>' + P.hire.name + '</b> (' + P.hire.cls + ') · HP ' + P.hire.hp + ' / ' + P.hire.max + '<br>' + Math.max(0, P.hire.left) + ' tiles of wages left</div>' : '');
-    if (S.cave) st += '<div class="call cave"><b>' + (S.cave.realm ? 'IN THE HIGHER REALM' : 'IN A CAVE') + '</b> · ' + S.cave.n + ' / ' + S.cave.max + ' explored<br>' + (S.cave.guard ? (mons.has(key(S.cave.guard.q, S.cave.guard.r)) ? 'Guardian: ' + S.cave.guard.name + ' (Lv ' + S.cave.guard.L + ')' : 'Guardian defeated!') : 'The guardian hides deeper...') + '<br>' + (S.cave.realm ? 'Return through the gate to leave' : 'Climb the rope to leave') + (!S.cave.realm && keepVisits() ? ' · held open: ' + keepVisits() + ' visit' + (keepVisits() === 1 ? '' : 's') : '') + '</div>';
+    if (S.cave && S.cave.town) st += '<div class="call cave"><b>IN ' + S.cave.name.toUpperCase() + '</b><br>Walk onto a building to visit it. Leave by the town gate.</div>';
+    else if (S.cave) st += '<div class="call cave"><b>' + (S.cave.realm ? 'IN THE HIGHER REALM' : 'IN A CAVE') + '</b> · ' + S.cave.n + ' / ' + S.cave.max + ' explored<br>' + (S.cave.guard ? (mons.has(key(S.cave.guard.q, S.cave.guard.r)) ? 'Guardian: ' + S.cave.guard.name + ' (Lv ' + S.cave.guard.L + ')' : 'Guardian defeated!') : 'The guardian hides deeper...') + '<br>' + (S.cave.realm ? 'Return through the gate to leave' : 'Climb the rope to leave') + (!S.cave.realm && keepVisits() ? ' · held open: ' + keepVisits() + ' visit' + (keepVisits() === 1 ? '' : 's') : '') + '</div>';
     else if (S.boss) st += '<div class="call boss"><b>BOSS: ' + S.boss.m.name + '</b><br>' + gateText() + '<br><span class="mist">' + (mistCap() ? 'The mist has closed in. Beat the boss to explore on' : 'Mist closes in at tile ' + S.boss.cap) + '</span></div>';
     else st += '<div class="call dim">Next boss around tile ' + S.nextBoss + '</div>';
     if (P.sp) st += '<div class="call" style="border-color:#ffd23a"><b style="color:#ffe14a">' + P.sp + ' skill point' + (P.sp > 1 ? 's' : '') + ' to spend!</b> Press K</div>';
@@ -4032,7 +4120,7 @@
     }
     if (!S.cave) for (const t of tiles.values()) for (const [a, b] of DIRS) if (!tiles.has(key(t.q + a, t.r + b))) { const p = toWorld(t.q + a, t.r + b), x = Math.round(ox + (p.x - guy.x) * k), y = Math.round(oy + (p.y - guy.y) * k / SQ * .62); g.fillStyle = mistCap() ? '#3a1a5a' : '#1a3a24'; g.fillRect(x - 2, y - 2, 4, 4); }
     g.fillStyle = '#000'; g.fillRect(ox - 4, oy - 4, 8, 8); g.fillStyle = Math.floor(gt * 3) % 2 ? '#ffffff' : '#ffe14a'; g.fillRect(ox - 3, oy - 3, 6, 6);
-    g.fillStyle = '#8fa898'; g.font = 'bold 10px Verdana'; g.fillText(S.cave ? 'CAVE' : 'MAP', 5, 12);
+    g.fillStyle = '#8fa898'; g.font = 'bold 10px Verdana'; g.fillText(S.cave ? (S.cave.town ? 'TOWN' : 'CAVE') : 'MAP', 5, 12);
   }
   if (!TEST) {
     $('actions').onclick = (e) => { if (warpMode) return; const b = e.target.closest('[data-a]'); if (b) runAction(renderHud.A[+b.dataset.a]); };
@@ -4867,7 +4955,7 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
     if (!S) return 'adventure';
     if (B && B.m) { if (B.result === 'win') return Mus.winB === B ? 'adventure' : (B.m.boss ? 'victory' : 'win'); return (B.m.boss || B.m.warden) ? 'boss' : 'battle'; }
     if (shopOpen) return 'shop';
-    return S.cave ? 'cave' : 'adventure';
+    return S.cave && !S.cave.town ? 'cave' : 'adventure';
   }
   function musInit() {
     if (Mus.ctx) return; const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
@@ -4949,6 +5037,7 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
       hd('Crafting') + li(['Press C. Rope, torch, bridge, bomb and health potion are always open. Pickaxe, ladder, raft, crystal key, crystal bomb and pack upgrade unlock with the <b>Artisan</b> skill. Magic potion, smoke bomb, frost flask and hearty stew unlock with <b>Alchemy</b>.', 'At a shrine, crafting also uses materials from your stash.']) +
       hd('Space gems') + li(['Gems come from caves and from slain guardians and bosses.', '<b>Spend:</b> one gem pays for a full rest at a shrine (your first 3 rests are free; with no gem you only recover half).', '<b>Score:</b> every gem you find counts toward your Hall of Greats score. Spending a gem never lowers it.']) +
       hd('Elements') + li(['Many monsters have an element: <b style="color:#ff8a2a">fire</b>, <b style="color:#8ae0ff">ice</b>, <b style="color:#ffe14a">lightning</b> or <b style="color:#d0a868">earth</b>. Hover a monster or look under its health bar to see it.', 'Fire beats ice, ice beats fire, lightning beats earth and earth beats lightning: a weakness takes 50% more damage, and a monster takes half from its own element. Ice monsters cannot be frozen.', 'Fireball is fire, Frost is ice, Lightning is lightning; fire arrows are fire, ice arrows ice, poison arrows earth.', 'Elemental monsters often leave <b>essence</b> behind. Enchanters in towns use it to give your weapon an element.']) +
+      hd('Towns') + li(['Every so often you find a town. Step inside like a cave: it is safe, and it stays on your map for good.', 'Every town has a general store, a spell shop (spend spell points there), a blacksmith and an enchanter, plus two of: alchemist, stable, fletcher, jeweler, inn and fence.', 'Shops restock after you travel on a while. The enchanter turns essence from elemental monsters into an element for your weapon.']) +
       hd('Shops and keys') + li(['A shop appears every so often. Open it to buy and sell in its own window: potions, gear, tomes (+1 skill point), and a spell trainer that takes spell points, and rarely a Draught of Rebirth that resets your skills.', 'A locked vault needs an <b>old key</b>, which powerful monsters drop: elites, cave guardians, bosses, trolls, golems, demons and dragons.']) +
       hd('Bosses and caves') + li(['Every so often a lair appears and a mist blocks the way until you open it (wardens, braziers or an offering) and defeat the boss.', 'Caves are dark: light a torch to go in. They hold gem veins and a guardian. Climb the rope to leave.']) +
       hd('Things you will meet') + '<table style="width:100%;font-size:13px;border-collapse:collapse">' + Object.keys(HINT).map(k => '<tr><td style="padding:2px 6px 2px 0;color:#9fe8ff;white-space:nowrap;vertical-align:top;text-transform:capitalize">' + k + '</td><td style="padding:2px 0;border-bottom:1px solid #22332a">' + HINT[k] + '</td></tr>').join('') + '</table>' +
@@ -5044,8 +5133,8 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
   // ---------- shop window ----------
   let shopOpen = false, shopArm = null;
   const SELLV = { berries: 2, meat: 3, fish: 4, cooked: 6, water: 2, wood: 2, stone: 2, vine: 2, flint: 3, iron: 6, crystal: 14, beacon: 60, hide: 8, hpot: 18, mpot: 18, bomb: 14, crbomb: 40, frost: 20, smoke: 16, stew: 16, torch: 7, rope: 6, pickaxe: 24, ladder: 12, raft: 18, ckey: 40, pack: 40, bridge: 10, key: 60 };
-  const sellPrice = (e) => typeof e === 'string' ? (SELLV[e] || 3) : 6 + Math.round(gpower(e) * 3.5);
-  const shopTile = () => { const t = curTile(); return t && t.type === 'merchant' ? t : null; };
+  const sellPrice = (e) => { const t = curTile(), f = t && t.type === 'fence' ? 1.5 : 1; return Math.round((typeof e === 'string' ? (SELLV[e] || 3) : 6 + Math.round(gpower(e) * 3.5)) * f); };
+  const shopTile = () => { const t = curTile(); return t && SHOPK[t.type] ? t : null; };
   function openShop() { if (TEST || B || S.state !== 'play' || !shopTile()) return; shopOpen = true; shopArm = null; $('shop').style.display = 'flex'; renderShop(); }
   function closeShop() { shopOpen = false; $('shop').style.display = 'none'; hudDirty = true; }
   function renderShop() {
@@ -5053,20 +5142,27 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
     const strip = (x) => String(x).replace(/<[^>]+>/g, '').replace(/&#?\w+;/g, ' ').replace(/"/g, "'"), row = (ico, name, desc, btn) => '<div class="rec" title="' + strip(name) + ': ' + strip(desc) + '" style="align-items:center">' + ico + '<span class="grow"><b>' + name + '</b><br><span style="opacity:.8;font-size:12px">' + desc + '</span></span>' + btn + '</div>';
     const im = (u) => '<img src="' + u + '" style="width:40px;height:40px;image-rendering:' + (GURL.has(u) ? 'auto' : 'pixelated') + '">', em = (c) => '<span style="font-size:30px;width:40px;text-align:center">' + c + '</span>';
     let buy = '', sell = '';
+    if (t.type === 'enchanter') return renderEnchanter(t, row, em);
+    t.stock = t.stock || [];
     t.stock.forEach((s, i) => {
       const lack = P.gold < s.price && 'Need ' + s.price + ' gold';
       let ico, name, desc, off = lack;
       if (s.special === 'tome') { ico = em('&#128214;'); name = 'Tome of Insight'; desc = '+1 skill point'; }
       else if (s.special === 'scroll') { ico = em('&#128220;'); name = 'Spell Scroll'; desc = 'learn a new spell, or strengthen one you know'; }
+      else if (s.special === 'ammo') { ico = im(ICONURL[s.id]); name = s.n + ' ' + ITEMS[s.id].name.toLowerCase().replace(/s?$/, 's'); desc = ITEMS[s.id].d + ' · your quiver holds ' + ammo(s.id); }
+      else if (s.special === 'rest') { ico = em('&#128719;'); name = 'A room for the night'; desc = 'Rest to full health and magic' + (pet ? ', your ' + petName() + ' too' : ''); off = off || (P.hp >= maxHP() && P.mp >= maxMP() && (!pet || pet.hp >= pet.max) && 'Already rested'); }
+      else if (s.special === 'petheal') { ico = em('&#129657;'); name = 'Groom and feed your animal'; desc = pet ? 'Heals your ' + petName() + ' fully and fills its belly' : 'You have no animal with you'; off = off || (!pet && 'No animal'); }
+      else if (s.special === 'adopt') { ico = em('&#128062;'); name = 'Adopt a young animal'; desc = 'A bear, wolf or fox cub that follows you and fights beside you'; off = off || (pet && 'You already have an animal'); }
       else if (s.special === 'respec') { ico = em('&#9851;'); name = 'Draught of Rebirth <span style="color:#ffd23a">RARE</span>'; desc = 'Goes in your bag; drink it whenever you like to refund every skill point in your tree (awakened bonuses stay)'; off = off || (bagUsed() + 1 > P.bagCap && 'Bag full'); }
       else if (s.it.kind === 'gear') { const g = s.it, cur = g.slot === 'ring' ? (gpower(P.eq.ring1) <= gpower(P.eq.ring2) ? P.eq.ring1 : P.eq.ring2) : P.eq[g.slot];
         ico = im(gearIconURL(g)); name = '<span data-sg="' + i + '" style="cursor:pointer;text-decoration:underline dotted;color:' + g.col + '">' + g.name + '</span>' + (gpower(g) > gpower(cur) ? ' <span style="color:#7dff8f">&#9650; upgrade</span>' : ''); desc = gearDesc(g) + (cur ? ' (wearing: ' + gearDesc(cur) + ')' : '') + ' &middot; click the name to compare'; }
       else { ico = im(ICONURL[s.it.id]); name = ITEMS[s.it.id].name; desc = ITEMS[s.it.id].d; off = off || (bagUsed() + isize(s.it.id) > P.bagCap && 'Bag full'); }
       buy += row(ico, name, desc, '<button class="act buy' + (off ? ' off' : '') + '" data-by="' + i + '">' + (shopArm === i ? 'Tap again<small>to confirm</small>' : s.price + ' gold<small>' + (off || 'buy') + '</small>') + '</button>');
     });
-    if (!t.stock.length) buy = '<div class="note">Sold out. Come back for the next shop on your travels.</div>';
-    let spH = '<div class="sec"><span>SPELL TRAINER</span><span>' + (P.spts || 0) + ' spell point' + ((P.spts || 0) === 1 ? '' : 's') + '</span></div>';
-    if (!P.book) spH += '<div class="note">Find a rune stone to get your spell book first. Every rune after that gives a spell point.</div>';
+    if (!t.stock.length) buy = '<div class="note">' + (t.town ? 'Sold out. New goods arrive as you travel: come back later.' : 'Sold out. Come back for the next shop on your travels.') + '</div>';
+    const trainer = t.type === 'spellshop' || (t.type === 'merchant' && !t.town);
+    let spH = !trainer ? '' : '<div class="sec"><span>SPELL TRAINER</span><span>' + (P.spts || 0) + ' spell point' + ((P.spts || 0) === 1 ? '' : 's') + '</span></div>';
+    if (!trainer) {} else if (!P.book) spH += '<div class="note">Find a rune stone to get your spell book first. Every rune after that gives a spell point.</div>';
     else for (const k of SP_ORDER) {
       const known = !!P.spells[k], c = spellBuyCost(k), locked = !known && SPELLS[k].d > S.revealed, off = locked ? 'Unlocks at tile ' + SPELLS[k].d : P.spts < c && 'Need ' + c + ' point' + (c > 1 ? 's' : '');
       spH += row(im(ICONURL['sp_' + k]), SPELLS[k].name + (known ? ' <span style="opacity:.7">Lv ' + P.spells[k] + '</span>' : ''), (known ? 'Strengthen: +20% power. ' : 'Learn it. ') + SPHELP[k],
@@ -5077,12 +5173,13 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
       sell += row(g ? im(gearIconURL(e)) : im(ICONURL[e]), g ? '<span data-sbi="' + i + '" style="cursor:pointer;text-decoration:underline dotted;color:' + e.col + '">' + e.name + '</span>' : ITEMS[e].name, g ? gearDesc(e) : ITEMS[e].d, '<button class="act alt" data-sl="' + i + '">Sell<small>' + p + ' gold</small></button>');
     });
     if (!P.bag.length) sell = '<div class="note">Your bag is empty. Gear and items in your bag can be sold here.</div>';
-    $('shopBox').innerHTML = '<h2 style="color:#ffd23a;letter-spacing:3px">TRAVELLING SHOP</h2><div style="display:flex;justify-content:center;gap:18px;margin-bottom:8px;font-size:15px"><span>Gold <b style="color:#ffd23a">' + P.gold + '</b></span><span>Bag <b>' + bagUsed() + ' / ' + P.bagCap + '</b></span><span>Skill points <b>' + P.sp + '</b></span></div>' +
+    $('shopBox').innerHTML = '<h2 style="color:#ffd23a;letter-spacing:3px">' + (TOWNB[t.type] ? TOWNB[t.type].n.toUpperCase() : 'TRAVELLING SHOP') + '</h2>' + (t.type === 'fence' ? '<div class="note" style="margin:-4px 0 6px">The fence pays half again as much for anything you sell.</div>' : '') + '<div style="display:flex;justify-content:center;gap:18px;margin-bottom:8px;font-size:15px"><span>Gold <b style="color:#ffd23a">' + P.gold + '</b></span><span>Bag <b>' + bagUsed() + ' / ' + P.bagCap + '</b></span><span>Skill points <b>' + P.sp + '</b></span></div>' +
       '<div style="display:flex;gap:14px;flex-wrap:wrap;text-align:left"><div style="flex:1 1 340px"><div class="sec"><span>FOR SALE</span><span>' + t.stock.length + '</span></div>' + buy + spH + '</div><div style="flex:1 1 300px"><div class="sec"><span>SELL FROM YOUR BAG</span><span>' + P.bag.length + '</span></div>' + sell + '</div></div>' +
       '<div style="text-align:center;margin-top:10px"><button class="act" id="shClose">Leave shop</button></div>';
   }
   if (!TEST) $('shopBox').onclick = (e) => {
     const t = shopTile(), tg = e.target; if (tg.closest('#shClose') || !t) return closeShop();
+    const en = tg.closest('[data-en]'); if (en) { if (!en.classList.contains('off')) enchant(en.dataset.en); return renderShop(); }
     const sg = tg.closest('[data-sg]'); if (sg) { const g = t.stock[+sg.dataset.sg].it; return inspectGear(g, t.stock.filter(x => x.it && x.it.kind === 'gear').map(x => x.it), 'shop'); }
     const sb = tg.closest('[data-sbi]'); if (sb) { const g = P.bag[+sb.dataset.sbi]; return inspectGear(g, P.bag.filter(x => typeof x !== 'string'), 'bag'); }
     const sl = tg.closest('[data-sl]'); if (sl) { const i = +sl.dataset.sl, e2 = P.bag[i]; if (e2 === undefined) return; const p = sellPrice(e2); P.gold += p; P.bag.splice(i, 1); toast('Sold ' + (typeof e2 === 'string' ? ITEMS[e2].name : e2.name) + ' for ' + p + ' gold'); hudDirty = true; return renderShop(); }
@@ -5091,14 +5188,35 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
       hudDirty = true; return renderShop(); }
     const by = tg.closest('[data-by]'); if (!by || by.classList.contains('off')) return;
     const i = +by.dataset.by, s = t.stock[i]; if (!s || P.gold < s.price) return;
-    shopArm = null; P.gold -= s.price; t.stock.splice(i, 1);
-    if (s.special === 'tome') { P.sp++; toast('You study the tome: +1 skill point (press K)'); }
+    shopArm = null; P.gold -= s.price; if (!s.keep) t.stock.splice(i, 1);
+    if (s.special === 'ammo') { P.ammo[s.id] = ammo(s.id) + s.n; P.seen[s.id] = 1; toast('Bought ' + s.n + ' ' + ITEMS[s.id].name.toLowerCase().replace(/s?$/, 's') + ' (quiver: ' + ammo(s.id) + ')'); }
+    else if (s.special === 'rest') { P.hp = maxHP(); P.mp = maxMP(); if (pet) { pet.hp = pet.max; pet.hunger = 0; } if (P.hire) P.hire.hp = P.hire.max; if (P.charm) P.charm.hp = P.charm.max; toast('You sleep soundly at the inn and wake fully restored'); }
+    else if (s.special === 'petheal') { if (pet) { pet.hp = pet.max; pet.hunger = 0; } toast('Your ' + petName() + ' is groomed, fed and happy'); }
+    else if (s.special === 'adopt') { const kind = pick(['bear', 'wolf', 'fox']), mx = petMaxHp(kind, 1), w = toWorld(guy.q, guy.r); pet = { q: guy.q, r: guy.r, x: w.x - 10, y: w.y, home: { q: guy.q, r: guy.r }, hp: mx, max: mx, face: -1, kind, lvl: 1, hunger: 0 }; toast('A young ' + kind + ' bounds over and decides to follow you!'); }
+    else if (s.special === 'tome') { P.sp++; toast('You study the tome: +1 skill point (press K)'); }
     else if (s.special === 'scroll') learnSpell();
     else if (s.special === 'respec') { giveItem('rebirth'); toast('Bought a Draught of Rebirth. Drink it from your bag when you are ready'); }
     else if (s.it.kind === 'item') { giveItem(s.it.id); toast('Bought ' + ITEMS[s.it.id].name); }
     else { const g = s.it; if (bagUsed() + 2 <= P.bagCap) { P.bag.push(g); toast('Bought ' + g.name + ' (in your bag)'); } else { t.loot.push(g); equipFrom(t, t.loot.length - 1); toast('Bought and equipped ' + g.name); } }
     hudDirty = true; renderShop();
   };
+  function renderEnchanter(t, row, em) {
+    const g = P.eq.weapon; let h = '';
+    h += '<div class="note" style="margin:0 0 8px">An enchanted weapon deals more damage to monsters weak to its element, more with each level (up to III), and less to monsters of the same element. Essence comes from elemental monsters.</div>';
+    h += '<div style="display:flex;justify-content:center;gap:14px;flex-wrap:wrap;margin-bottom:8px">' + EL_ORDER.map(e => '<span style="color:' + ELS[e].col + ';font-weight:700">' + ELS[e].n + ' essence ' + (P.ess[e] || 0) + '</span>').join('') + '</div>';
+    if (!g) h += '<div class="note">Equip a weapon to enchant it.</div>';
+    else {
+      h += '<div class="sec"><span>YOUR WEAPON</span><span style="color:' + g.col + '">' + g.name + (g.el ? ' &middot; <span style="color:' + ELS[g.el].col + '">' + ELS[g.el].n + ' ' + ROMAN[g.elv || 1] + '</span>' : ' &middot; not enchanted') + '</span></div>';
+      for (const e of EL_ORDER) {
+        const c = enchCost(g, e), max = c.lv > 3, off = max ? 'Already level III' : (P.ess[e] || 0) < c.ess ? 'Need ' + c.ess + ' essence' : P.gold < c.gold && 'Need ' + c.gold + ' gold';
+        const desc = 'Strong against ' + EL_ORDER.filter(k => ELS[k].weak === e).map(k => ELS[k].n.toLowerCase()).join(', ') + ' monsters, weak against ' + ELS[e].n.toLowerCase() + ' ones.' + (g.el && g.el !== e ? ' Replaces ' + ELS[g.el].n.toLowerCase() + '.' : '');
+        h += row('<span style="font-size:26px;width:40px;text-align:center;color:' + ELS[e].col + '">&#10022;</span>', '<span style="color:' + ELS[e].col + '">' + ELS[e].n + ' ' + (max ? 'III' : ROMAN[c.lv]) + '</span>', desc,
+          '<button class="act buy' + (off ? ' off' : '') + '" data-en="' + e + '">' + (max ? 'Maxed' : c.ess + ' ess + ' + c.gold + 'g') + '<small>' + (off || (g.el === e ? 'strengthen' : 'enchant')) + '</small></button>');
+      }
+    }
+    $('shopBox').innerHTML = '<h2 style="color:#e0a0ff;letter-spacing:3px">ENCHANTER</h2><div style="text-align:center;margin-bottom:6px">Gold <b style="color:#ffd23a">' + P.gold + '</b></div>' + h +
+      '<div style="text-align:center;margin-top:10px"><button class="act" id="shClose">Leave</button></div>';
+  }
   // ---------- spellbook ----------
   let bookOpen = false;
   function openBook() { if (TEST || B || S.state !== 'play') return; bookOpen = true; $('spellbook').style.display = 'flex'; renderBook(); }
@@ -5198,6 +5316,23 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
   function drawHuman(bx, by, cls, face, hop) {
     if (TEST) return; ell(bx, by, 6, 2, 'rgba(0,20,8,0.45)');
     lpFeet(humanLP(cls, hop ? Math.floor(gt * 8) % 2 : 0), bx, by - (hop || 0), face < 0);
+  }
+  const PLASTER = ['#3a2e28', '#6a5a4a', '#a08a70', '#d0bca0', '#f0e4cc'];
+  function miniHouse(dx, dz, roof, sc, tower) {
+    const k = sc, wy = tower ? 15 : 10;
+    return [{ x: dx, y: -wy * k, rx: (tower ? 8 : 12) * k, ry: wy * k, rz: (tower ? 8 : 10) * k, z: dz, p: 6, c: PLASTER, tex: .3 },
+      { x: dx, y: -(2 * wy + (tower ? 8 : 6)) * k, rx: (tower ? 10 : 15) * k, ry: (tower ? 11 : 8) * k, rz: (tower ? 10 : 12) * k, z: dz, p: 1.1, c: roof },
+      { x: dx, y: -5 * k, rx: 3 * k, ry: 5 * k, rz: 1, z: dz + (tower ? 8 : 10) * k, p: 4, c: DARKR }];
+  }
+  function houseSpec(b) {
+    const tw = b.tower, big = b.big, W = big ? 17 : tw ? 10 : 14, H = tw ? 17 : big ? 12 : 10, D = big ? 12 : tw ? 10 : 11, wall = b.wood ? WOODR : tw ? STONER : PLASTER;
+    const pr = [{ x: 0, y: -H, rx: W, ry: H, rz: D, p: 6, c: wall, tex: .35, tf: .4 },
+      { x: 0, y: -(2 * H + (tw ? 10 : 7)), rx: W + 3, ry: tw ? 13 : 9, rz: D + 3, p: 1.1, c: b.roof },
+      { x: 0, y: -6, rx: 3.6, ry: 6, rz: 1, z: D, p: 4, c: DARKR },
+      { x: W * .55, y: -H - 2, rx: 2.6, ry: 2.6, rz: .8, z: D, p: 4, c: ['#3a1a04', '#8a4a0a', '#ff9a2a', '#ffd88a', '#ffffff'], em: .6 },
+      { x: -W - 4, y: -H * .9, rx: .8, ry: H * .9, rz: .8, p: 3, c: WOODR }, { x: -W - 4, y: -H * 1.9, rx: 3.6, ry: 3.6, rz: 1.2, z: 1, p: tw ? 2 : 4, c: b.acc, em: .45, spec: .6 }];
+    if (big) pr.push({ x: -W * .55, y: -H - 2, rx: 2.6, ry: 2.6, rz: .8, z: D, p: 4, c: ['#3a1a04', '#8a4a0a', '#ff9a2a', '#ffd88a', '#ffffff'], em: .6 }, { x: W * .5, y: -(2 * H + 16), rx: 2, ry: 5, rz: 2, p: 4, c: STONER });
+    return { w: 60, h: tw ? 76 : 60, ax: 30, ay: tw ? 70 : 54, f: .9, prims: pr };
   }
   function smithSpec() {
     return { w: 74, h: 62, ax: 32, ay: 56, f: .9, prims: [
