@@ -71,7 +71,8 @@
   .btn, .act { font:700 13px Verdana, Arial, sans-serif; color:#0b1a10; background:linear-gradient(#a8ffb8,#5ee077); border:3px solid #0b1a10; border-radius:8px; cursor:pointer; box-shadow:0 3px 0 #237035; pointer-events:auto; text-shadow:none; }
   .act { min-width:120px; max-width:250px; padding:7px 12px; }
   .act small { display:block; font-weight:400; font-size:10px; margin-top:2px; }
-  .act.off { background:linear-gradient(#5d6d62,#46544b); color:#c2ccc5; box-shadow:0 3px 0 #2a352e; }
+  .act.off, .btn.off { background:linear-gradient(#c4ccc7,#a3ada7); color:#000; box-shadow:0 3px 0 #59635d; opacity:1; }
+  .act.off small, .btn.off small { color:#111; }
   .act.buy { background:linear-gradient(#ffe9a0,#f0c040); box-shadow:0 3px 0 #8a6a1a; }
   .act.hot { background:linear-gradient(#d0f4ff,#7ad0ff); box-shadow:0 3px 0 #2a6a9a; }
   .btn { padding:6px 12px; height:52px; }
@@ -99,10 +100,10 @@
   .rec { display:flex; align-items:center; gap:8px; padding:6px 8px; margin:5px 0; background:#0a120d; border:1px solid #2b3d31; border-radius:6px; font-size:12px; }
   .rec img { width:28px; height:28px; }
   .rec .ing { display:flex; align-items:center; gap:1px; font-size:11px; margin-right:4px; }
-  .rec .ing.miss { opacity:.4; }
+  .rec .ing.miss { opacity:.7; color:#ff9a8a; }
   .rec .grow { flex:1; font-weight:400; } .rec .grow b { font-weight:700; }
   .rec .act { min-width:80px; }
-  .note { font-size:11px; font-weight:400; opacity:.8; text-align:center; margin-top:8px; }
+  .note { font-size:11px; font-weight:400; opacity:.92; text-align:center; margin-top:8px; }
   #over table { width:100%; border-collapse:collapse; font-size:14px; margin:8px 0 12px; }
   #over td { padding:3px 6px; border-bottom:1px solid #22332a; font-size:12px; } #over td:nth-child(2), #over td:nth-child(4) { text-align:right; font-weight:700; } #over td:nth-child(3) { padding-left:16px; } #over .bx { width:min(680px,95vw); }
   :root { --uz: 1; }
@@ -145,13 +146,13 @@
   .bar.big { height:22px; } .bar.big span { font-size:13px; line-height:22px; }
   .kv { display:grid; grid-template-columns:auto 1fr auto 1fr; gap:3px 8px; margin-top:8px; font-size:12px; align-items:baseline; } .kv span { color:#8fa898; font-weight:400; } .kv b { font-size:15px; }
   .call { margin-top:8px; padding:6px 8px; border-radius:5px; font-size:12px; font-weight:400; line-height:1.45; background:#0007; border-left:3px solid #45624f; } .call b { font-weight:700; }
-  .call.boss { border-color:#ff6a4a; } .call.boss b { color:#ff9a7a; } .call.cave { border-color:#5ab0ff; } .call.cave b { color:#9fd8ff; } .call.bear { border-color:#c98a52; } .call .mist { color:#c8a0ff; } .dim { opacity:.75; }
+  .call.boss { border-color:#ff6a4a; } .call.boss b { color:#ff9a7a; } .call.cave { border-color:#5ab0ff; } .call.cave b { color:#9fd8ff; } .call.bear { border-color:#c98a52; } .call .mist { color:#c8a0ff; } .dim { opacity:.9; }
   #side { right:10px; top:10px; width:250px; display:flex; flex-direction:column; gap:8px; max-height:calc(100vh - 20px); overflow-y:auto; scrollbar-width:thin; }
   #side #gear { width:auto; } #side > .panel { box-sizing:border-box; }
   #gear h4 { display:flex; justify-content:space-between; align-items:baseline; font-size:13px; margin:0 0 6px; } #gear h4 span { color:#d8e8dc; font-size:12px; letter-spacing:0; }
   .ggrid { display:grid; grid-template-columns:repeat(4,1fr); gap:5px; }
   .gs { aspect-ratio:1; box-sizing:border-box; border:2px solid #4f6d5a; border-radius:6px; background:linear-gradient(#1c2c22,#0d1610); display:flex; align-items:center; justify-content:center; cursor:default; }
-  .gs img { width:72%; height:72%; } .gs.empty { border-style:dashed; border-color:#2b3d31; background:#0a110d; } .gs.empty span { font-size:9px; color:#5a7062; font-weight:400; text-shadow:none; }
+  .gs img { width:72%; height:72%; } .gs.empty { border-style:dashed; border-color:#2b3d31; background:#0a110d; } .gs.empty span { font-size:9px; color:#9ab0a2; font-weight:400; text-shadow:none; }
   .gs:hover { border-color:#ffe14a; }
   #gearInfo { min-height:32px; margin-top:6px; font-size:12px; font-weight:400; line-height:1.35; }
   #mapbox { padding:6px; } #mini { width:100%; display:block; image-rendering:pixelated; image-rendering:crisp-edges; border-radius:4px; }
@@ -159,9 +160,9 @@
   .spell { position:relative; width:52px; height:52px; box-sizing:border-box; border:2px solid #6a5ab0; border-radius:8px; background:linear-gradient(#241c3c,#120e20); cursor:pointer; padding:0; display:flex; align-items:center; justify-content:center; }
   .spell img { width:32px; height:32px; } .spell u { position:absolute; left:4px; top:1px; font-size:10px; text-decoration:none; color:#fff; font-weight:700; }
   .spell i { position:absolute; right:3px; bottom:1px; font-size:10px; font-style:normal; color:#a8c0ff; font-weight:700; }
-  .spell.on { border-color:#ffe14a; box-shadow:0 0 12px #ffe14a; } .spell.off { opacity:.45; } .spell:hover { border-color:#c8b8ff; }
+  .spell.on { border-color:#ffe14a; box-shadow:0 0 12px #ffe14a; } .spell.off { opacity:.7; filter:grayscale(.6); } .spell:hover { border-color:#c8b8ff; }
   .sep { width:2px; align-self:stretch; background:#2b3d31; margin:0 2px; }
-  .nosp { font-size:10px; color:#6a8070; text-align:center; width:78px; font-weight:400; line-height:1.3; text-shadow:none; }
+  .nosp { font-size:10px; color:#a8bcae; text-align:center; width:78px; font-weight:400; line-height:1.3; text-shadow:none; }
   #lvlBanner { position:fixed; left:0; right:0; top:14%; z-index:40; text-align:center; pointer-events:none; opacity:0; }
   #lvlBanner .lb { display:inline-block; padding:12px 46px 14px; background:linear-gradient(90deg,#0000,#2a1a00ee 18%,#2a1a00ee 82%,#0000); border-top:2px solid #ffd23a; border-bottom:2px solid #ffd23a; }
   #lvlBanner h1 { margin:0; font-size:44px; letter-spacing:6px; color:#ffd23a; text-shadow:0 0 14px #ff9a1a, 0 3px 0 #6a3a00; }
@@ -268,6 +269,7 @@
   <div style="margin-top:6px;text-align:left"><b id="tName" style="font-size:16px;color:#ffe9a0"></b> <span id="tTitle" class="small" style="opacity:.8"></span></div>
   <div id="tBody"></div>
 </div></div>
+<div id="pz" class="modal"><div class="bx" id="pzBox" style="width:min(560px,96vw);border-color:#c8a0ff"></div></div>
 <div id="awaken" class="modal"></div>
 <div id="gmenu" class="modal"><div class="bx" id="menuBox" style="width:min(760px,96vw)"></div></div>
 <div id="spellbook" class="modal"><div class="bx" id="bookBox" style="width:min(560px,95vw)"></div></div>
@@ -648,7 +650,7 @@
   const pDef = () => gsum('def') + sk('skin') + setDef() - (P.curse && S.revealed < P.curse.until ? P.curse.def : 0);
   const curTile = () => tiles.get(key(guy.q, guy.r));
   const monAt = (q, r) => mons.get(key(q, r));
-  const BLOCK = { lava: 1, nest: 1, obelisk: 1, wall: 1, bear: 1, chasm: 1, burning: 1, blaze: 1, ice: 1, vault: 1, cave: 1, boulder: 1, cliff: 1, lake: 1, cdoor: 1 };
+  const BLOCK = { pgate: 1, lava: 1, nest: 1, obelisk: 1, wall: 1, bear: 1, chasm: 1, burning: 1, blaze: 1, ice: 1, vault: 1, cave: 1, boulder: 1, cliff: 1, lake: 1, cdoor: 1 };
   const blocked = (t) => !!t && !!BLOCK[t.type];
   // blocked hexes (cave, wall, chasm...) are dead ends: the hexes behind them stay out of reach until you open them or find another way round
   // ...and the unrevealed hexes within 2 of a blocker stay sealed, so you cannot simply walk round it: open it with the right item
@@ -687,6 +689,147 @@
     if (t.type === 'waste') { if (S.warm === p.id) return; const i = P.bag.indexOf('torch'); if (i >= 0) { P.bag.splice(i, 1); S.warm = p.id; toast('You light a torch. Its warmth will carry you across the frozen waste.'); return; }
       const d = Math.max(2, Math.round(maxHP() * .08)); P.hp = Math.max(1, P.hp - d); P.mp = Math.max(0, P.mp - 2); toast('The bitter cold bites: -' + d + ' HP, -2 MP. A lit torch would keep you warm for the whole crossing.'); }
     hudDirty = true;
+  }
+  // ================= PUZZLES =================
+  function planCells(c, lo, hi, n, sep) {   // unrevealed cells around c to hold puzzle parts
+    const pk = pathIdx(), out = []; S.plan = S.plan || {};
+    const cand = []; for (let dq = -hi; dq <= hi; dq++) for (let dr = -hi; dr <= hi; dr++) { const d = hd(dq, dr), q = c.q + dq, r = c.r + dr, k = key(q, r); if (d >= lo && d <= hi && !tiles.has(k) && !S.plan[k] && !pk.has(k)) cand.push([q, r]); }
+    for (const x of shuffle(cand)) { if (out.length >= n) break; if (out.every(o => hd(o[0] - x[0], o[1] - x[1]) >= sep)) out.push(x); }
+    return out;
+  }
+  function puzzleWin(t, title, lines, tier, icon) {
+    const d = S.revealed; stats.puzzles++; t.loot.push(makeGear(d + 10 + tier * 5, Math.min(3, tier))); t.loot.push(randItem(d)); if (tier >= 2) t.loot.push(randItem(d));
+    const g = 20 + tier * 15 + Math.floor(d / 4); P.gold += gm(g); stats.gold += g;
+    const w = toWorld(t.q, t.r); burst(w.x, w.y - 10, 40, ['#c8a0ff', '#ffffff', '#ffe14a'], 80, -40); flash = .35; hudDirty = true;
+    cheer('puzzle', title, [...lines, '+' + g + ' gold, and treasure lies at your feet'], icon || '&#10024;');
+    if (tier >= 3 && rnd() < .5) later(() => addGems(1, 'Hidden deep inside: a space gem!'), 1400);
+    if (S.revealed >= 69 && rnd() < .12) dropSetRecipe();
+  }
+  const pzOpen = (h) => { springOpen = true; $('pz').style.display = 'flex'; $('pzBox').innerHTML = h; };
+  const pzClose = () => { springOpen = false; $('pz').style.display = 'none'; PZ = null; hudDirty = true; };
+  let PZ = null;
+  if (!TEST) $('pzBox').onclick = (e) => { if (e.target.closest('[data-pzx]')) return pzClose(); if (PZ && PZ.click) PZ.click(e); };
+  // --- rune lock: four rune stones out in the land each tell you one rune and its place
+  const RUNES = [['&#5792;', 'Fehu'], ['&#5794;', 'Uruz'], ['&#5798;', 'Thurs'], ['&#5800;', 'Ansuz'], ['&#5809;', 'Raido'], ['&#5810;', 'Kaun'], ['&#5831;', 'Eiwaz'], ['&#5833;', 'Algiz']];
+  function planRunes(t) {
+    const cells = planCells(t, 3, 7, 4, 2); if (cells.length < 3) return false;
+    t.type = 'runedoor'; t.seq = Array.from({ length: 4 }, () => ri(0, RUNES.length - 1)); t.known = [0, 0, 0, 0];
+    cells.forEach(([q, r], i) => { S.plan[key(q, r)] = { type: 'runestone', door: key(t.q, t.r), idx: i, rn: t.seq[i] }; }); return true;
+  }
+  const ORD = ['first', 'second', 'third', 'fourth'];
+  function readStone(t) {
+    if (t.read) return; t.read = 1; const dr = tiles.get(t.door); if (dr && dr.known) dr.known[t.idx] = 1;
+    const w = toWorld(t.q, t.r); burst(w.x, w.y - 12, 14, ['#c8a0ff', '#ffffff'], 40, -30);
+    toast('The rune stone glows: <b style="font-size:18px">' + RUNES[t.rn][0] + '</b> ' + RUNES[t.rn][1] + ', carved with ' + (t.idx + 1) + ' notch' + (t.idx ? 'es' : '') + '. It is the ' + ORD[t.idx] + ' rune of the lock');
+  }
+  function openRunes(t) {
+    let entry = [];
+    const draw = (msg) => {
+      let h = '<h2 style="color:#c8a0ff;letter-spacing:3px">THE RUNE LOCK</h2><div class="note" style="margin:0 0 8px">Four rune stones lie out in the land around this door. Each one shows a rune and its place. Press the four runes in order.</div>';
+      h += '<div style="display:flex;gap:8px;justify-content:center;margin:6px 0">' + t.seq.map((rn, i) => '<div style="width:54px;height:62px;border:2px solid ' + (entry.length > i ? '#ffe14a' : '#4a3a6a') + ';border-radius:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#100a1a"><span style="font-size:26px;color:#e8d8ff">' + (entry.length > i ? RUNES[entry[i]][0] : '&middot;') + '</span><span class="small" style="margin:0;color:#c8b8e8">' + (t.known[i] ? 'clue: ' + RUNES[rn][0] : (i + 1) + ORD[i].slice(-2)) + '</span></div>').join('') + '</div>';
+      h += '<div style="text-align:center;font-size:13px;min-height:18px;color:#ffe9a0">' + (msg || '') + '</div>';
+      h += '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0">' + RUNES.map((r, i) => '<button class="act" data-rn="' + i + '" style="min-width:0;font-size:12px"><span style="font-size:24px;display:block">' + r[0] + '</span>' + r[1] + '</button>').join('') + '</div>';
+      h += '<div style="text-align:center"><button class="act off" data-pzx="1">Step away</button></div>'; pzOpen(h);
+    };
+    PZ = { click(e) { const b = e.target.closest('[data-rn]'); if (!b) return; entry.push(+b.dataset.rn);
+      if (entry.length < 4) return draw();
+      if (entry.every((x, i) => x === t.seq[i])) { pzClose(); t.type = 'runeopen'; puzzleWin(t, 'The rune lock opens!', ['The runes flare one by one, and the stone door grinds aside'], 2, '&#5809;'); return; }
+      const dm = Math.max(2, Math.round(maxHP() * .07)); P.hp = Math.max(1, P.hp - dm); hudDirty = true; entry = []; draw('Wrong! The runes spark and burn your hands: -' + dm + ' HP'); } };
+    draw(t.known.some(x => x) ? '' : 'You have not found any of the rune stones yet. You could guess...');
+  }
+  // --- pressure plates: you stand on one, your animal or hired help stays on the other
+  function planPlates(t) {
+    const cells = planCells(t, 2, 3, 2, 2); if (cells.length < 2) return false;
+    t.type = 'pgate'; t.plates = cells.map(([q, r]) => key(q, r)); cells.forEach(([q, r]) => { S.plan[key(q, r)] = { type: 'plate', gate: key(t.q, t.r) }; }); return true;
+  }
+  const pressed = (k) => key(guy.q, guy.r) === k || (pet && pet.stay === k) || (P.hire && P.hire.stay === k);
+  function plateCheck() {
+    const t = curTile(); if (!t || t.type !== 'plate') return; const g = tiles.get(t.gate); if (!g || g.type !== 'pgate') return;
+    if (!g.plates.every(k => tiles.has(k))) return;
+    if (!g.plates.every(pressed)) { toast('<b>Click!</b> The plate sinks under you. ' + (g.plates.some(k => k !== key(guy.q, guy.r) && pressed(k)) ? '' : 'Somewhere nearby, a second plate still waits...')); return; }
+    g.type = 'pgateopen'; if (pet) pet.stay = null; if (P.hire) P.hire.stay = null;
+    puzzleWin(g, 'The gate grinds open!', ['Both plates sink at once and the old gate rises', (pet ? petName() : P.hire ? P.hire.name : 'Your companion') + ' comes running back to you'], 2, '&#9881;');
+  }
+  function stayHere(who) { const k = key(guy.q, guy.r); if (who === 'pet') pet.stay = k; else P.hire.stay = k; toast((who === 'pet' ? petName() : P.hire.name) + ' stays on the plate. Now find the other one!'); hudDirty = true; }
+  function callBack() { if (pet) pet.stay = null; if (P.hire) P.hire.stay = null; toast('Your companions come back to you'); hudDirty = true; }
+  // --- weighted scales: balance the brass weight with things from your bag
+  const WT = { berries: 1, mushroom: 1, shroom: 1, flint: 1, potato: 1, water: 2, vine: 2, rope: 2, meat: 2, cooked: 2, arrow: 1, hpot: 2, mpot: 2, antidote: 2, torch: 2, wood: 3, stone: 3, hide: 3, crystal: 3, iron: 4, obsidian: 5, bomb: 4 };
+  const wtOf = (id) => WT[id] || 2;
+  function openScales(t) {
+    let pan = [];
+    const draw = () => {
+      const sum = pan.reduce((a, id) => a + wtOf(id), 0), have = {}; for (const e of P.bag) if (typeof e === 'string' && ITEMS[e] && e !== 'clasp' && e !== 'degg') have[e] = (have[e] || 0) + 1; for (const id of pan) have[id]--;
+      const tilt = Math.max(-1, Math.min(1, (sum - t.target) / t.target)), ang = Math.round(tilt * 14);
+      let h = '<h2 style="color:#ffd23a;letter-spacing:3px">THE WEIGHTED SCALES</h2><div class="note" style="margin:0 0 8px">A brass weight of <b>' + t.target + '</b> sits on one pan. Balance it exactly with things from your bag. 2 berries weigh the same as 1 flask of water.</div>';
+      h += '<div style="position:relative;height:84px;margin:4px auto;width:280px"><div style="position:absolute;left:138px;top:20px;width:4px;height:60px;background:#8a6a3a"></div><div style="position:absolute;left:20px;top:14px;width:240px;height:4px;background:#d8b060;transform:rotate(' + ang + 'deg);transition:transform .3s"></div>' +
+        '<div style="position:absolute;left:8px;top:' + (24 - ang * 2) + 'px;width:70px;text-align:center;font-size:13px;color:#ffe9a0">&#9878; ' + t.target + '</div><div style="position:absolute;right:8px;top:' + (24 + ang * 2) + 'px;width:70px;text-align:center;font-size:13px;color:' + (sum === t.target ? '#7dff8f' : '#fff') + '">' + sum + '</div></div>';
+      h += '<div class="small" style="margin:2px 0">On your pan (tap to take back):</div><div style="display:flex;flex-wrap:wrap;gap:4px;min-height:30px">' + (pan.map((id, i) => '<button class="act" data-pb="' + i + '" style="min-width:0;padding:3px 8px">' + ITEMS[id].name + ' (' + wtOf(id) + ')</button>').join('') || '<span class="small">nothing yet</span>') + '</div>';
+      h += '<div class="small" style="margin:8px 0 2px">From your bag (tap to place):</div><div style="display:flex;flex-wrap:wrap;gap:4px">' + (Object.keys(have).filter(k => have[k] > 0).map(id => '<button class="act" data-pa="' + id + '" style="min-width:0;padding:3px 8px">' + ITEMS[id].name + ' x' + have[id] + ' · weighs ' + wtOf(id) + '</button>').join('') || '<span class="small">Your bag has nothing to weigh</span>') + '</div>';
+      h += '<div style="display:flex;gap:8px;justify-content:center;margin-top:12px">' + (sum === t.target ? '<button class="act hot" data-bal="1">Balance the scales<small>these items are used up</small></button>' : '<button class="act off">Balance the scales<small>' + (sum < t.target ? 'needs ' + (t.target - sum) + ' more' : (sum - t.target) + ' too heavy') + '</small></button>') + '<button class="act off" data-pzx="1">Step away</button></div>';
+      pzOpen(h);
+    };
+    PZ = { click(e) { let b;
+      if ((b = e.target.closest('[data-pa]'))) { pan.push(b.dataset.pa); draw(); }
+      else if ((b = e.target.closest('[data-pb]'))) { pan.splice(+b.dataset.pb, 1); draw(); }
+      else if (e.target.closest('[data-bal]')) { for (const id of pan) takeItems(id, 1); pzClose(); t.type = 'scalesdone'; puzzleWin(t, 'Perfect balance!', ['The pans settle level, and a hidden drawer slides open beneath the scales'], t.target >= 12 ? 2 : 1, '&#9878;'); } } };
+    draw();
+  }
+  // --- elemental altars: light three braziers with three elements
+  function altarSrc(el) {
+    const w = P.eq.weapon; if (w && w.el === el) return { n: 'your ' + ELS[el].n + ' weapon', use() {} };
+    for (const k in SPEL) if (SPEL[k] === el && SPELLS[k] && P.spells[k] && P.mp >= SPELLS[k].cost) return { n: 'the ' + SPELLS[k].name + ' spell, ' + SPELLS[k].cost + ' MP', use() { P.mp -= SPELLS[k].cost; } };
+    for (const k in SPEL) if (SPEL[k] === el && P.ammo && P.ammo[k] > 0) return { n: 'one ' + ITEMS[k].name.toLowerCase().replace(/s$/, ''), use() { P.ammo[k]--; } };
+    if (P.ess && P.ess[el] > 0) return { n: 'one ' + ELS[el].n.toLowerCase() + ' essence', use() { P.ess[el]--; } };
+    return null;
+  }
+  function lightAltar(t, el) {
+    const s2 = altarSrc(el); if (!s2) return; s2.use(); t.lit[el] = 1; const w = toWorld(t.q, t.r); burst(w.x, w.y - 14, 24, [ELS[el].col, '#ffffff'], 60, -40); hudDirty = true;
+    if (t.need.every(x => t.lit[x])) { t.type = 'altardone'; puzzleWin(t, 'The elemental altar awakens!', ['Three elements burn as one: ' + t.need.map(x => ELS[x].n).join(', '), 'The altar splits open, revealing an ancient hoard'], 3, '&#128293;'); }
+    else toast(ELS[el].n + ' burns on the altar. ' + t.need.filter(x => !t.lit[x]).map(x => ELS[x].n).join(' and ') + ' still to go');
+  }
+  // --- mirror beams (caves): light the lantern with Lightning, then turn the mirrors so the beam reaches the crystal
+  const MZN = 5;
+  function makeMirrors() {
+    for (let tries = 0; tries < 200; tries++) {
+      const g = Array.from({ length: MZN }, () => Array(MZN).fill(0)), sr = ri(0, MZN - 1);
+      // path: right along row sr to column c1, turn to row b, right to column c2, turn to row tr, right off the edge
+      const c1 = ri(0, 1), c2 = ri(2, 3); let b = ri(0, MZN - 1), tr = ri(0, MZN - 1); if (b === sr || tr === b) continue;
+      g[sr][c1] = b < sr ? 1 : 2; g[b][c1] = b < sr ? 1 : 2; g[b][c2] = tr < b ? 1 : 2; g[tr][c2] = tr < b ? 1 : 2;   // 1 = '/', 2 = '\'
+      const sol = g.map(r => r.slice());
+      for (let n = 0; n < 3; n++) { const r = ri(0, MZN - 1), c = ri(0, MZN - 1); if (!g[r][c]) g[r][c] = ri(1, 2); }
+      for (let r = 0; r < MZN; r++) for (let c = 0; c < MZN; c++) if (g[r][c] && rnd() < .6) g[r][c] = 3 - g[r][c];
+      const m = { g, sr, tr, lit: false }; if (beam(m).win) continue; m.sol = sol; return m;
+    }
+    return { g: [[0,0,0,0,0],[0,2,0,1,0],[0,0,0,0,0],[0,1,0,2,0],[0,0,0,0,0]], sr: 1, tr: 3, lit: false };
+  }
+  function beam(m) {   // trace the light from the lantern; returns the cells it passes and whether it reaches the crystal
+    let r = m.sr, c = -1, dr = 0, dc = 1; const path = [[r, c]];
+    for (let i = 0; i < 60; i++) { r += dr; c += dc; path.push([r, c]); if (c === MZN && r === m.tr) return { path, win: true }; if (r < 0 || r >= MZN || c < 0 || c >= MZN) return { path, win: false };
+      const v = m.g[r][c]; if (v === 1) [dr, dc] = [-dc, -dr]; else if (v === 2) [dr, dc] = [dc, dr]; }
+    return { path, win: false };
+  }
+  function openMirrors(t) {
+    const m = t.mz, cv = 300, cs = cv / (MZN + 2);
+    const draw = () => {
+      let h = '<h2 style="color:#9fd8ff;letter-spacing:3px">THE MIRROR CHAMBER</h2><div class="note" style="margin:0 0 8px">' + (m.lit ? 'Tap a mirror to turn it. Guide the beam from the lantern to the crystal.' : 'An old lantern hangs dark on the wall. Only a bolt of Lightning could light it.') + '</div><canvas id="mzc" width="' + cv + '" height="' + cv + '" style="display:block;margin:0 auto;background:#0a0e18;border:2px solid #2a3a5a;border-radius:6px;width:min(300px,80vw);cursor:pointer"></canvas>';
+      const can = P.spells.bolt && P.mp >= SPELLS.bolt.cost;
+      h += '<div style="display:flex;gap:8px;justify-content:center;margin-top:10px">' + (m.lit ? '' : '<button class="act ' + (can ? 'hot' : 'off') + '" data-lt="1">Cast Lightning at the lantern<small>' + (!P.spells.bolt ? 'you need the Lightning spell' : P.mp < SPELLS.bolt.cost ? 'needs ' + SPELLS.bolt.cost + ' MP' : SPELLS.bolt.cost + ' MP') + '</small></button>') + '<button class="act off" data-pzx="1">Step away</button></div>';
+      pzOpen(h); const g = $('mzc').getContext('2d'), X = (c) => (c + 1.5) * cs, Y = (r) => (r + 1.5) * cs;
+      g.strokeStyle = '#1a2438'; for (let r = 0; r < MZN; r++) for (let c = 0; c < MZN; c++) g.strokeRect((c + 1) * cs + 2, (r + 1) * cs + 2, cs - 4, cs - 4);
+      g.fillStyle = m.lit ? '#ffe14a' : '#4a4a4a'; g.beginPath(); g.arc(X(-1), Y(m.sr), cs * .28, 0, 7); g.fill();
+      const res = m.lit ? beam(m) : null;
+      g.fillStyle = res && res.win ? '#9affff' : '#3a6a8a'; g.beginPath(); g.moveTo(X(MZN), Y(m.tr) - cs * .32); g.lineTo(X(MZN) + cs * .22, Y(m.tr)); g.lineTo(X(MZN), Y(m.tr) + cs * .32); g.lineTo(X(MZN) - cs * .22, Y(m.tr)); g.fill();
+      if (res) { g.strokeStyle = '#fff4a0'; g.lineWidth = 4; g.shadowColor = '#ffe14a'; g.shadowBlur = 10; g.beginPath(); res.path.forEach(([r, c], i) => { const x = X(Math.max(-1, Math.min(MZN, c))), y = Y(Math.max(-1, Math.min(MZN, r))); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); g.shadowBlur = 0; }
+      g.lineWidth = 5; g.lineCap = 'round'; g.strokeStyle = '#c8e8ff';
+      for (let r = 0; r < MZN; r++) for (let c = 0; c < MZN; c++) { const v = m.g[r][c]; if (!v) continue; const x = X(c), y = Y(r), a = cs * .32; g.beginPath(); if (v === 1) { g.moveTo(x - a, y + a); g.lineTo(x + a, y - a); } else { g.moveTo(x - a, y - a); g.lineTo(x + a, y + a); } g.stroke(); }
+      return res && res.win;
+    };
+    PZ = { click(e) {
+      if (e.target.closest('[data-lt]')) { if (!P.spells.bolt || P.mp < SPELLS.bolt.cost) return; P.mp -= SPELLS.bolt.cost; m.lit = true; hudDirty = true; toast('Crack! The lantern blazes to life'); if (draw()) win(); return; }
+      if (e.target.id === 'mzc') { const rc = e.target.getBoundingClientRect(), c = Math.floor((e.clientX - rc.left) / rc.width * (MZN + 2)) - 1, r = Math.floor((e.clientY - rc.top) / rc.height * (MZN + 2)) - 1;
+        if (r >= 0 && r < MZN && c >= 0 && c < MZN && m.g[r][c]) { m.g[r][c] = 3 - m.g[r][c]; if (draw() && m.lit) win(); } } } };
+    const win = () => later(() => { pzClose(); t.type = 'mirrorsdone'; if (S.cave) S.cave.used = true; puzzleWin(t, 'The beam strikes the crystal!', ['Light floods the chamber and a hidden alcove opens'], 2, '&#128161;'); }, 700);
+    draw();
   }
   // the dragon nest: steal the egg and its mother hunts you until the egg reaches a king, she is slain, or it hatches
   const eggCount = () => countOf('degg', true);
@@ -840,7 +983,7 @@
     if (d.P.book === undefined) d.P.book = Object.keys(d.P.spells || {}).length > 0;
     if (d.P.sk === undefined) d.P.sk = {};
     if (!d.P.loadout) d.P.loadout = SP_ORDER.filter(k => d.P.spells && d.P.spells[k]).slice(0, 3);
-    d.P.eggT = d.P.eggT || 0;
+    d.P.eggT = d.P.eggT || 0; if (!d.S.plan) d.S.plan = {};
     d.S = Object.assign({ nextCastle: (d.S && d.S.revealed || 0) + 30, quest: null, offer: null, miles: 0, paths: [], anti: 0, warm: 0, stash: [], stashCap: 40, due: [], nextBoss: 50, boss: null, bossN: 0, gems: 0, cave: null, caves: {}, log: [], firstCave: 25, lastCave: -99, caveSeen: false, keyDue: false, gemsSpent: 0, freeRests: 0, nextHire: (d.S && d.S.revealed || 0) + 25, nextSmith: (d.S && d.S.revealed || 0) + 45, nextShop: (d.S && d.S.revealed || 0) + 20, vaultAt: 0, lastShrine: (d.S && d.S.revealed || 0) - 10 }, d.S);
     if (d.S.sb === undefined) { d.S.sb = 0; d.S.realm = false; if (d.tiles instanceof Map) for (const t of d.tiles.values()) if (t.type === 'shrine') { if (t.sb > d.S.sb) d.S.sb = t.sb; if (t.realm) d.S.realm = true; }   // build 78 kept brick counts per shrine; now they are shared
       if (d.S.caves) for (const k in d.S.caves) if (d.S.caves[k] && d.S.caves[k].c && d.S.caves[k].c.realm && k !== 'realm') { d.S.caves.realm = d.S.caves[k]; delete d.S.caves[k]; d.S.realm = true; } }
@@ -897,7 +1040,7 @@
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 108;
+  const BUILD = 109;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -1031,6 +1174,10 @@
     if (d >= 50) w.push(['vault', 1]);
     if (d >= 100) w.push(['lava', 1.3], ['bogpath', .55]);
     if (d >= 200) w.push(['wastepath', .5], ['dnest', .3]);
+    if (d >= 40) w.push(['runedoor', .45]);
+    if (d >= 60) w.push(['scales', .45]);
+    if (d >= 30 && (pet || P.hire)) w.push(['pgate', .5]);
+    if (d >= 250) w.push(['altar', .4]);
     if (d >= 200) w.push(['nest', .8], ['obelisk', .45]);
     if (d >= 25) w.push(['crystal', 1.3]);
     if (d >= 50) w.push(['cdoor', .8]);
@@ -1058,6 +1205,7 @@
   function genTile(q, r) {
     const d = S.revealed, far = S.cave || !nearSpecial(q, r);
     const t = { q, r, type: 'grass', born: gt, phase: (Math.abs(q) + Math.abs(r) + Math.abs(q + r)) * 0.45, loot: [] };
+    if (!S.cave && S.plan && S.plan[key(q, r)]) { const pl = S.plan[key(q, r)]; delete S.plan[key(q, r)]; Object.assign(t, pl); return t; }
     if (!S.cave && S.paths && S.paths.length && pathTile(t)) return t;
     let type;
     if (!S.boss && d >= S.nextBoss) type = 'lair';
@@ -1071,6 +1219,7 @@
     else if (d === 8 && !Object.keys(P.spells).length) type = 'rune';
     else if (!S.caveSeen && d >= S.firstCave) type = 'cave';
     else if (S.due.length && rnd() < .3) type = S.due.shift();
+    else if (S.cave && !S.cave.town && !S.cave.mir && S.cave.n >= 5 && rnd() < .09) { type = 'mirrors'; S.cave.mir = 1; }
     else type = rollType(d);
     if (!far && SPECIAL[type]) type = 'grass';   // the random wandering merchant obeys the spacing rule too
     switch (type) {
@@ -1093,6 +1242,11 @@
       case 'wall': t.type = type; if (rnd() < .5) addDue(['flint', 'ore']); break;
       case 'cave': t.type = type; S.caveSeen = true; S.lastCave = d; if (!countOf('torch', true)) addDue(['flint', 'tree']); break;
       case 'lava': t.type = type; break;
+      case 'runedoor': if (S.cave || !planRunes(t)) t.type = 'grass'; break;
+      case 'pgate': if (S.cave || !planPlates(t)) t.type = 'grass'; break;
+      case 'scales': t.type = 'scales'; t.target = ri(6, 9) + Math.floor(Math.min(d, 400) / 60); break;
+      case 'altar': t.type = 'altar'; t.need = shuffle(EL_ORDER.slice()).slice(0, 3); t.lit = {}; break;
+      case 'mirrors': t.type = 'mirrors'; t.mz = makeMirrors(); break;
       case 'bogpath': case 'wastepath': if (S.cave || !makePath(t, type === 'bogpath' ? 'bog' : 'waste')) t.type = 'grass'; break;
       case 'nest': t.type = type; t.nt = 0; break;
       case 'dnest': if (S.cave) t.type = 'grass'; else { t.type = 'dnest'; t.egg = true; t.dname = pick(BEASTN) + ' ' + pick(EPI.fire); } break;
@@ -1568,6 +1722,11 @@
     vault: () => ['An old door', ['It leads somewhere... but it is locked tight', 'It needs an <b>old key</b>: elites, cave guardians and bosses sometimes carry one', 'Whatever is down there has been waiting a long time'], '&#128274;'],
     cdoor: () => ['Crystal door', ['If you listen closely, something behind it is singing', 'Craft a <b>Crystal key</b> (' + recTxt('ckey') + ') and use it next to the door'], '&#128142;'],
     phone: () => ['Playing on a phone', ['<b>Tap</b> a glowing outline to reveal a hex, tap a tile to walk there', '<b>Tap</b> an item in your bag to see what you can do with it', '<b>Double tap</b> a bag item to hold it, so Store all leaves it in your bag', '<b>Long press</b> anything for more information (turn it on in the Menu)', '<b>Pinch</b> to zoom and drag to look around'], '&#128241;'],
+    runedoor: () => ['A rune door!', ['Four rune stones lie in the land around this door', 'Walk onto each stone to learn one rune and its place', 'Then press the four runes in order. A wrong guess burns'], '&#5809;'],
+    pgate: () => ['A sealed gate', ['Two pressure plates lie close to this gate', 'Both must be pressed at once. You can only stand on one', 'Stand on a plate and tap <b>Stay</b>: your animal or hired help will wait there while you find the other'], '&#9881;'],
+    scales: () => ['Weighted scales', ['A brass weight sits on one pan', 'Balance it exactly with items from your bag', 'Every item has a weight: 2 berries weigh the same as 1 flask of water'], '&#9878;'],
+    altar: () => ['An elemental altar', ['Three braziers wait, each for a different element', 'Light them with spells, elemental arrows, an enchanted weapon, or essence', 'Light all three and the altar opens'], '&#128293;'],
+    mirrors: () => ['A mirror chamber', ['An old lantern hangs dark, and mirrors stand all around', 'Light the lantern with the Lightning spell', 'Then turn the mirrors to guide the beam to the crystal'], '&#128161;'],
     dnest: () => ['A dragon nest!', ['The mother is out hunting, and her egg lies unguarded', 'Take it and she will come back and hunt you, wherever you go', 'Bring the egg to a king who asked for one before you fight her, and she flies home in peace', 'Or carry it 50 tiles and see what hatches. If you fall while holding it, the egg goes back to its nest'], '&#128009;'],
     bogstart: () => ['Poison bog', ['A narrow line of poison bog stretches out from here, sealed off on both sides', 'Every bog hex burns you, unless you carry an <b>Antidote</b>: one protects you for the whole crossing', 'Craft antidotes from ' + recTxt('antidote') + ', or buy them from an alchemist', 'At its heart: treasure, and a lever that cleanses the whole bog'], '&#9763;'],
     wastestart: () => ['Frozen waste', ['A line of frozen waste stretches out from here, sealed off on both sides', 'The cold bites every step, unless you carry a <b>torch</b>: it keeps you warm for the whole crossing', 'At its frozen heart: treasure, and a great brazier that thaws it for good'], '&#10052;'],
@@ -1859,6 +2018,15 @@
     if (t.type === 'obsfield' && t.units > 0) A.push({ label: 'Gather obsidian', sub: t.units + ' left', hot: true, run() { if (bagUsed() >= P.bagCap) return toast('Your bag is full'); t.units--; P.bag.push('obsidian'); P.seen.obsidian = 1; if (!t.units) t.type = 'stone', t.units = 0; toast('You chip off a shard of obsidian'); hudDirty = true; } });
     { const n = DIRS.map(([a, b]) => tiles.get(key(t.q + a, t.r + b))).find(x => x && x.type === 'nest'); if (n) A.push({ label: 'Attack the monster nest', sub: 'its brood-mother defends it', hot: true, run() { const m = makeMonster(curD() + 10, { elite: true }); m.name = 'Nest Brood-mother'; m.nestK = key(n.q, n.r); m.maxHp = Math.round(m.maxHp * 1.3); m.hp = m.maxHp; placeMon(m, n.q, n.r); startBattle(m, 'map'); } }); }
     { const o = DIRS.map(([a, b]) => tiles.get(key(t.q + a, t.r + b))).find(x => x && x.type === 'obelisk'); if (o) A.push({ label: 'Touch the cursed obelisk', sub: 'a dark bargain: a curse and a gift', run() { touchObelisk(o); } }); }
+    if (t.type === 'runedoor') A.push({ label: 'Work the rune lock', sub: t.known.filter(x => x).length + ' of 4 rune stones found', hot: true, run() { openRunes(t); } });
+    if (t.type === 'runestone' && t.read) A.push({ label: 'Read the rune stone again', sub: RUNES[t.rn][1] + ', the ' + ORD[t.idx] + ' rune', run() { t.read = 0; readStone(t); } });
+    if (t.type === 'scales') A.push({ label: 'Use the scales', sub: 'balance a weight of ' + t.target, hot: true, run() { openScales(t); } });
+    if (t.type === 'mirrors') A.push({ label: 'Study the mirrors', sub: t.mz.lit ? 'guide the light to the crystal' : 'a dark lantern hangs here', hot: true, run() { openMirrors(t); } });
+    if (t.type === 'altar') for (const el of t.need) if (!t.lit[el]) { const s2 = altarSrc(el); A.push({ label: 'Light the ' + ELS[el].n + ' brazier', sub: s2 ? 'using ' + s2.n : 'needs a ' + ELS[el].n.toLowerCase() + ' spell, arrow, weapon or essence', off: s2 ? null : 'You have nothing of ' + ELS[el].n + ' to light it with', better: !!s2, run() { lightAltar(t, el); } }); }
+    if (t.type === 'plate') { const g = tiles.get(t.gate), k = key(t.q, t.r);
+      if (g && g.type === 'pgate') { if (pet && pet.stay !== k) A.push({ label: 'Stay', sub: petName() + ' waits on this plate', hot: true, run() { stayHere('pet'); } });
+        if (P.hire && P.hire.stay !== k) A.push({ label: 'Stay', sub: P.hire.name + ' waits on this plate', hot: true, run() { stayHere('hire'); } }); } }
+    if ((pet && pet.stay) || (P.hire && P.hire.stay)) A.push({ label: 'Call your companions', sub: 'stop waiting on the plate', run() { callBack(); } });
     if (t.type === 'dnest' && t.egg) A.push({ label: 'Take the dragon egg', sub: 'its mother will hunt you', hot: true, run() { takeEgg(t); } });
     if (t.type === 'bogend') A.push({ label: 'Pull the old lever', sub: 'cleanse the poison from the whole bog', hot: true, run() { finishPath(t); } });
     if (t.type === 'wasteend') A.push({ label: 'Light the great brazier', sub: 'thaw the frozen waste for good', hot: true, run() { finishPath(t); } });
@@ -2761,11 +2929,14 @@
     const a = toWorld(guy.q, guy.r), b = toWorld(path[1].q, path[1].r); if (Math.abs(b.x - a.x) > 1) guy.face = b.x > a.x ? 1 : -1;
   }
   function finishStep() {
-    const mv = guy.mv; guy.prev = mv.from; if (pet) { pet.q = mv.from.q; pet.r = mv.from.r; }
+    const mv = guy.mv; guy.prev = mv.from; if (pet && pet.stay) { const [sq, sr2] = pet.stay.split(',').map(Number); pet.q = sq; pet.r = sr2; } else if (pet) { pet.q = mv.from.q; pet.r = mv.from.r; }
     guy.q = mv.to.q; guy.r = mv.to.r; const w = toWorld(guy.q, guy.r); guy.x = w.x; guy.y = w.y; guy.mv = null;
     stats.steps++; if (P.hire) P.hire.left--; if (P.charm && --P.charm.left <= 0) { toast('The charm fades and ' + P.charm.name + ' wanders off.'); P.charm = null; hudDirty = true; } petHunger(); stepHazards(); { const ct = curTile(); if (ct && (ct.type === 'bog' || ct.type === 'waste')) crossCost(ct); } poisonTick(); chestAge();
     if (P.tt > 0 && P.bag.includes('ttorch')) { P.tt--; if (P.tt <= 0) { P.bag.splice(P.bag.indexOf('ttorch'), 1); toast('Your burning torch sputters out'); } else if (P.tt <= 2) toast('Your burning torch is nearly out (' + P.tt + ' tile' + (P.tt > 1 ? 's' : '') + ' left)'); }
-    onEnter(curTile()); hudDirty = true;
+    onEnter(curTile()); { const ct = curTile(); if (ct && ct.type === 'runestone') readStone(ct); if (ct && ct.type === 'plate') plateCheck(); }
+    if (pet && pet.stay) { const [sq, sr2] = pet.stay.split(',').map(Number); if (S.cave || hd(sq - guy.q, sr2 - guy.r) > 14) { pet.stay = null; toast(petName() + ' got lonely and came running back'); } }
+    if (P.hire && P.hire.stay) { const [sq, sr2] = P.hire.stay.split(',').map(Number); if (S.cave || hd(sq - guy.q, sr2 - guy.r) > 14) { P.hire.stay = null; toast(P.hire.name + ' left the plate to catch up with you'); } }
+    hudDirty = true;
     if (!B && S.state === 'play') roamTick();   // monsters take one tile for every tile you take
     warmScan(); lockDirty = true;
   }
@@ -2998,6 +3169,7 @@
       case 'lava': case 'obsfield': return 'burnt';
       case 'bog': case 'bogstart': case 'bogend': case 'bogdone': return 'bog';
       case 'waste': case 'wastestart': case 'wasteend': case 'wastedone': return 'ice';
+      case 'runedoor': case 'runeopen': case 'runestone': case 'pgate': case 'pgateopen': case 'plate': case 'altar': case 'altardone': case 'scales': case 'scalesdone': case 'mirrors': case 'mirrorsdone':
       case 'dnest': case 'nest': case 'nestdone': case 'obelisk': case 'obeliskdone': return 'stone';
       case 'hall': case 'hallg': case 'throne': return 'marble';
       case 'castle': return 'grass';
@@ -3331,6 +3503,20 @@
       case 'boulder': ob('boulder', 34, 28, 17, 25, fBoulder, cx, cy + 3); break;
       case 'lava': { for (let i = 0; i < 3; i++) { const a = gt * 1.6 + i * 2.1, r = 6 + i * 3; ell(cx + Math.cos(a) * 2, cy + 2, 16 - i * 4, 7 - i * 1.6, ['#5a1408', '#d8401a', '#ffb02e'][i]); } glow(cx, cy - 4, 30, '#ff6a1a', .6 + .15 * Math.sin(gt * 3)); for (let i = 0; i < 3; i++) { const p = (gt * .7 + i / 3) % 1; px(cx - 8 + i * 8, cy - 4 - p * 26, 2, 2, p < .5 ? '#ffe14a' : '#ff6a1a'); } } break;
       case 'obsfield': ob('stone' + Math.max(1, t.units), 34, 22, 17, 17, fStones(Math.max(1, t.units), ['#140e1e', '#2a2038', '#4a3a6a', '#8a6ac8'], '#c8a8ff'), cx - 4, cy + 3); break;
+      case 'runedoor': case 'runeopen': { const op = ty === 'runeopen'; px(cx - 12, cy - 26, 6, 26, '#5a5a6a'); px(cx + 6, cy - 26, 6, 26, '#5a5a6a'); px(cx - 14, cy - 30, 28, 6, '#6a6a7a');
+        if (!op) { px(cx - 6, cy - 24, 12, 24, '#3a3448'); for (let i = 0; i < 4; i++) px(cx - 4 + (i % 2) * 5, cy - 21 + (i >> 1) * 9, 3, 5, t.known && t.known[i] ? '#e8c8ff' : '#6a5a8a'); glow(cx, cy - 12, 24, '#a060ff', .3 + .1 * Math.sin(gt * 2)); }
+        tlabels.push([op ? 'Opened rune door' : 'Rune door', cx, cy + 12, '#e0c8ff', .65]); } break;
+      case 'runestone': { ell(cx, cy + 2, 9, 3, '#2a2a30'); px(cx - 5, cy - 16, 10, 18, '#7a7a8a'); px(cx - 5, cy - 18, 10, 3, '#8a8a9a'); if (t.read) { text(RUNES[t.rn][0].replace(/&#(\d+);/, (a, n) => String.fromCharCode(+n)), cx, cy - 6, '#e8c8ff', .8); glow(cx, cy - 8, 16, '#c080ff', .35); } else px(cx - 2, cy - 10, 4, 6, '#5a5a6a'); tlabels.push(['Rune stone', cx, cy + 12, '#e0c8ff', .6]); } break;
+      case 'plate': { const pr = pressed(key(t.q, t.r)); ell(cx, cy + 1, 13, 5.5, '#4a4a52'); ell(cx, cy + (pr ? 2 : 0), 11, 4.5, pr ? '#8a7a4a' : '#9a9aa8'); glow(cx, cy, 18, '#ffe14a', pr ? .4 : .12); tlabels.push(['Pressure plate', cx, cy + 12, '#ffe9a0', .6]); } break;
+      case 'pgate': case 'pgateopen': { const op = ty === 'pgateopen'; px(cx - 14, cy - 28, 5, 28, '#4a4a56'); px(cx + 9, cy - 28, 5, 28, '#4a4a56'); px(cx - 15, cy - 31, 30, 4, '#5a5a66');
+        for (let i = 0; i < 5; i++) px(cx - 9 + i * 4, op ? cy - 30 : cy - 26, 2, op ? 5 : 26, '#8a8a96'); tlabels.push([op ? 'Open gate' : 'Sealed gate', cx, cy + 12, '#ffe9a0', .65]); } break;
+      case 'scales': case 'scalesdone': { px(cx - 1, cy - 24, 3, 24, '#8a6a3a'); px(cx - 14, cy - 24, 29, 2, '#d8b060'); ell(cx - 12, cy - 14, 6, 2, '#b8903a'); ell(cx + 12, cy - 14, 6, 2, '#b8903a'); line(cx - 12, cy - 22, cx - 12, cy - 15, '#8a6a3a'); line(cx + 12, cy - 22, cx + 12, cy - 15, '#8a6a3a'); px(cx - 15, cy - 18, 6, 4, '#6a5030');
+        tlabels.push([ty === 'scales' ? 'Weighted scales' : 'Balanced scales', cx, cy + 12, '#ffe9a0', .65]); } break;
+      case 'altar': case 'altardone': { px(cx - 12, cy - 10, 24, 10, '#6a5a6a'); px(cx - 14, cy - 12, 28, 3, '#8a7a8a'); const need = t.need || EL_ORDER.slice(0, 3);
+        need.forEach((el, i) => { const x = cx - 10 + i * 10, on = ty === 'altardone' || (t.lit && t.lit[el]); px(x - 2, cy - 16, 4, 4, '#3a3040'); if (on) { ell(x, cy - 20, 2.5, 4 + Math.sin(gt * 9 + i), ELS[el].col); glow(x, cy - 20, 12, ELS[el].col, .5); } else ell(x, cy - 18, 1.5, 1.5, ELS[el].col); });
+        tlabels.push([ty === 'altar' ? 'Elemental altar' : 'Awakened altar', cx, cy + 12, '#ffd8a8', .65]); } break;
+      case 'mirrors': case 'mirrorsdone': { for (let i = 0; i < 3; i++) { const x = cx - 10 + i * 10; px(x - 1, cy - 12, 2, 12, '#5a5a66'); px(x - 3, cy - 18, 6, 7, '#c8e8ff'); }
+        if (ty === 'mirrorsdone' || (t.mz && t.mz.lit)) glow(cx, cy - 14, 26, '#ffe14a', .4); tlabels.push([ty === 'mirrors' ? 'Mirror chamber' : 'Lit mirror chamber', cx, cy + 12, '#c8e8ff', .65]); } break;
       case 'dnest': { ell(cx, cy + 2, 19, 8, '#3a2a18'); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.28; line(cx + Math.cos(a) * 15, cy + 1 + Math.sin(a) * 6, cx + Math.cos(a + .9) * 11, cy + Math.sin(a + .9) * 4, i % 2 ? '#8a6a3a' : '#5a4224'); } ell(cx, cy, 11, 4, '#2a1e10');
         for (let i = 0; i < 3; i++) ell(cx - 12 + i * 11, cy + 5 - (i % 2) * 9, 2, 1.5, '#e8e0d0');
         if (t.egg) { const w = Math.sin(gt * 2.4) * .6; ell(cx + w, cy - 5, 5, 7, '#3a9a6a'); ell(cx - 1.5 + w, cy - 8, 1.6, 2.2, '#8af0b8'); px(cx + 1, cy - 3, 1, 1, '#1a4a3a'); px(cx - 2, cy - 1, 1, 1, '#1a4a3a'); glow(cx, cy - 5, 20, '#7aff9a', .25 + .1 * Math.sin(gt * 3)); }
@@ -4251,7 +4437,7 @@
     cliffup: 'Clifftop lookout', lake: 'Deep lake: needs a raft', lakeraft: 'Your raft on the lake', cdoor: 'Crystal door: needs a crystal key', rubble: 'Rubble', lakeice: 'Frozen lake: safe to walk on', cfloor: 'Cave floor', stalag: 'Stalagmites', shrooms: 'Glowcap mushrooms: food', pool: 'Underground pool: water and blind fish', bones: 'Remains of a lost explorer', bonesdone: 'Searched remains',
     gemvein: 'SPACE GEM vein! A pickaxe makes mining it safe', den: 'Guardian den', dendone: 'The guardian\'s empty den', caveexit: 'Rope back to the surface', cavedone: 'A collapsed cave', cavelit: 'Lit cave entrance: step on it to go inside',
     lair: 'Boss lair', lairdone: 'A conquered lair', sigil: 'Sigil stone', brazier: 'Boss brazier: light it with a torch or wood + flint' };
-  Object.assign(TIPS, { dnest: 'Dragon nest: take the egg and its mother will hunt you down', bog: 'Poison bog: each step hurts unless an antidote protects you (one lasts the whole crossing)', bogstart: 'The edge of a poison bog. A line of bog hexes leads to a hidden heart', bogend: 'The heart of the bog: treasure, and a lever to cleanse the poison', bogdone: 'A cleansed bog', waste: 'Frozen waste: the cold hurts unless a lit torch keeps you warm (one lasts the whole crossing)', wastestart: 'The edge of a frozen waste. A line of icy hexes leads to its frozen heart', wasteend: 'The frozen heart: treasure, and a great brazier to thaw the waste', wastedone: 'A thawed waste', lava: 'Lava vent: scorches you when you stand next to it. Freeze it with Frost to make obsidian', obsfield: 'Hardened obsidian: gather it to temper your weapon', nest: 'Monster nest: spawns a monster every 10 steps while you are near. Bomb it, or stand next to it and attack', nestdone: 'A destroyed monster nest', obelisk: 'Cursed obelisk: touch it for a curse and a gift', obeliskdone: 'The obelisk is dark now', castle: 'A castle: royal quests await in the throne room', hall: 'Castle hall', hallg: 'Castle hall', throne: 'The throne: speak with the ruler', vaultopen: 'An open vault door: stairs lead down to a hidden room', cdooropen: 'A crystal archway: a singing chamber lies beyond', choir: 'Singing crystals: sing their song for a blessing', choirdone: 'The crystals have gone quiet', vfloor: 'Old flagstones', xfloor: 'Crystal floor',
+  Object.assign(TIPS, { runedoor: 'Rune door: find its four rune stones nearby, then press the runes in order', runestone: 'Rune stone: one rune of a nearby rune door', runeopen: 'An opened rune door', plate: 'Pressure plate: needs weight on it', pgate: 'Sealed gate: press both nearby pressure plates at once. Your animal or hired help can Stay on one', pgateopen: 'An open gate', scales: 'Weighted scales: balance the brass weight with items from your bag', scalesdone: 'Balanced scales', altar: 'Elemental altar: light its three braziers with three elements', altardone: 'An awakened altar', mirrors: 'Mirror chamber: light the lantern with Lightning and guide the beam to the crystal', mirrorsdone: 'A lit mirror chamber', dnest: 'Dragon nest: take the egg and its mother will hunt you down', bog: 'Poison bog: each step hurts unless an antidote protects you (one lasts the whole crossing)', bogstart: 'The edge of a poison bog. A line of bog hexes leads to a hidden heart', bogend: 'The heart of the bog: treasure, and a lever to cleanse the poison', bogdone: 'A cleansed bog', waste: 'Frozen waste: the cold hurts unless a lit torch keeps you warm (one lasts the whole crossing)', wastestart: 'The edge of a frozen waste. A line of icy hexes leads to its frozen heart', wasteend: 'The frozen heart: treasure, and a great brazier to thaw the waste', wastedone: 'A thawed waste', lava: 'Lava vent: scorches you when you stand next to it. Freeze it with Frost to make obsidian', obsfield: 'Hardened obsidian: gather it to temper your weapon', nest: 'Monster nest: spawns a monster every 10 steps while you are near. Bomb it, or stand next to it and attack', nestdone: 'A destroyed monster nest', obelisk: 'Cursed obelisk: touch it for a curse and a gift', obeliskdone: 'The obelisk is dark now', castle: 'A castle: royal quests await in the throne room', hall: 'Castle hall', hallg: 'Castle hall', throne: 'The throne: speak with the ruler', vaultopen: 'An open vault door: stairs lead down to a hidden room', cdooropen: 'A crystal archway: a singing chamber lies beyond', choir: 'Singing crystals: sing their song for a blessing', choirdone: 'The crystals have gone quiet', vfloor: 'Old flagstones', xfloor: 'Crystal floor',
     town: 'A town: step inside to shop, reforge, enchant and have your fortune told. Safe from monsters', towngate: 'Town gate: leave the town', road: 'Town street' }); for (const k in TOWNB) if (k !== 'smith') TIPS[k] = TOWNB[k].tip;
   let lastTip = '';
   Object.assign(TIPS, { hireling: 'Traveller for hire: fights beside you for wages', smith: 'Blacksmith: spend gold to reforge your gear' });
@@ -5949,7 +6135,7 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
   function hireTick(dt) {
     charmTick(dt);
     if (!P.hire) { hirePos = null; return; }
-    const tx = guy.x + 13, ty = guy.y; if (!hirePos || Math.hypot(hirePos.x - tx, hirePos.y - ty) > 90) hirePos = { x: tx, y: ty, face: 1, tx, ty };
+    let tx = guy.x + 13, ty = guy.y; if (P.hire.stay) { const [sq, sr2] = P.hire.stay.split(',').map(Number), w = toWorld(sq, sr2); tx = w.x; ty = w.y; } if (!hirePos || Math.hypot(hirePos.x - tx, hirePos.y - ty) > 90) hirePos = { x: tx, y: ty, face: 1, tx, ty };
     hirePos.tx = tx; hirePos.ty = ty; const k = Math.min(1, dt * 3.5); if (Math.abs(tx - hirePos.x) > 1) hirePos.face = tx > hirePos.x ? 1 : -1; hirePos.x += (tx - hirePos.x) * k; hirePos.y += (ty - hirePos.y) * k;
   }
   // blacksmith: mild, paid upgrades (up to +3 per item)
