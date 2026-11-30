@@ -1066,7 +1066,7 @@
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 115;
+  const BUILD = 116;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -3200,6 +3200,8 @@
     cobble: { top: ['#5a4e44','#766858','#968670','#c4b294'], lip: '#4a4036', side: ['#30364e','#424a64','#58627c'], dots: '#242840', rock: ['#4c5068','#363a50','#24263a'], deco: 'stone' },
     stone:  { top: ['#4a5270','#666f8a','#8a94a8','#b8c2cc'], lip: '#424a64', side: ['#30364e','#424a64','#58627c'], dots: '#242840', rock: ['#4c5068','#363a50','#24263a'], deco: 'stone' },
     water:  { top: ['#1856bc','#2278e0','#38a2f4','#80d2ff'], lip: '#1c7c44', ...SOIL, deco: 'water', roots: 1, foam: '#eafaff' },
+    spring: { top: ['#1e7ac8','#2a98e8','#52c0f8','#a8eaff'], lip: '#8a8aa0', ...SOIL, deco: 'water', roots: 1, foam: '#ffffff' },
+    springdry: { top: ['#4a3a2a','#5e4a34','#74603f','#8c7650'], lip: '#8a8aa0', ...SOIL, deco: 'dirt' },
     deep:   { top: ['#10288a','#163aa8','#1e54c4','#3c80e4'], lip: '#1c7c44', ...SOIL, deco: 'water', roots: 1, foam: '#bfe6ff' },
     burnt:  { top: ['#24141a','#361c1a','#4a281c','#663a22'], lip: '#201018', side: ['#3a2018','#4e2a1c','#623a24'], dots: '#180a10', rock: ['#3c2e34','#2a2028','#1a141c'], deco: 'burnt' },
     ice:    { top: ['#78b4ec','#9cd4fa','#c2ecff','#f0fcff'], lip: '#68a4de', side: ['#3c68a8','#4c7cbc','#6096d0'], dots: '#2e5890', rock: ['#586c94','#404e74','#2c3656'], deco: 'ice' },
@@ -3215,6 +3217,7 @@
     switch (t.type) {
       case 'river': return 'water';
       case 'lake': case 'lakeraft': return 'deep';
+      case 'spring': return t.dry ? 'springdry' : 'spring';
       case 'stone': case 'wall': case 'vault': case 'boulder': case 'ore': case 'flint': case 'cave': case 'cavelit': case 'cliff': case 'cliffup': return 'stone';
       case 'merchant': case 'rubble': return 'dirt';
       case 'smith': return t.town ? 'cobble' : 'dirt';
@@ -3530,12 +3533,7 @@
         { const gc = shrineGemLP(on ? 'on' : t.used ? 'used' : 'off'); if (gc) lpFeet(gc, cx - 13, fy + 11); else for (let r = 0; r < 9; r++) { const w = r < 4 ? r : 8 - r; px(cx - 13 - w, fy + r, w * 2 + 1, 1, r < 3 ? cc[2] : r < 6 ? cc[1] : cc[0]); } }
         glow(cx - 13, fy + 4, on ? 30 : 18, on ? '#5ad0ff' : '#ffaa3a', on ? .5 : .25);
         if (!t.used && !on) { const pu = .5 + .5 * Math.sin(gt * 2 + t.q); glow(cx - 6, cy - 6, 40, '#ffb04a', .26 + .12 * pu); glow(cx - 13, fy + 6, 30, '#ffd27a', .3 + .12 * pu); } } break;
-      case 'spring': { const dry = !!t.dry;
-        for (let y = -6; y <= 6; y++) { const hw = Math.floor(15 * Math.sqrt(1 - (y / 6.6) * (y / 6.6))), yy = cy + 1 + y;
-          px(cx - hw - 1, yy, 2 * hw + 2, 1, y > 2 ? '#4a4a60' : '#9a9aae');
-          if (Math.abs(y) <= 5) { const iw = Math.max(1, hw - 2); px(cx - iw, yy, 2 * iw, 1, dry ? (y < 0 ? '#7a6a52' : '#5a4c3a') : (y < -1 ? '#6ad8ff' : y < 2 ? '#2ea0e6' : '#1c6cb8')); } }
-        if (!dry) { const a = Math.sin(gt * 3); if (a > .2) px(cx - 6, cy - 2, 2, 1, '#ffffff'); if (Math.sin(gt * 2.3 + 2) > .3) px(cx + 4, cy + 1, 2, 1, '#ffffff'); glow(cx, cy - 2, 24, '#5ad0ff', .22 + .08 * a); }
-        px(cx - 17, cy - 1, 3, 3, '#7a7a90'); px(cx + 14, cy, 3, 3, '#7a7a90'); } break;
+      case 'spring': if (!t.dry) { glow(cx, cy - 2, 26, '#7ae0ff', .2 + .08 * Math.sin(gt * 3)); if (Math.sin(gt * 3) > .4) px(cx - 6, cy - 2, 2, 1, '#ffffff'); if (Math.sin(gt * 2.3 + 2) > .4) px(cx + 5, cy + 1, 2, 1, '#ffffff'); } tlabels.push([t.dry ? 'Dry spring' : 'Healing spring', cx, cy + 12, t.dry ? '#c8b890' : '#bff4ff', .65]); break;
       case 'wall': ob('wall', 34, 28, 17, 26, fWall, cx, cy + 3); if (Math.floor(gt * 2) % 4 === 0) px(cx + 1, cy - 12, 1, 1, '#ffe14a'); break;
       case 'vault': ob('vault', 32, 30, 16, 27, fVault, cx, cy + 3); glow(cx, cy - 8, 12, '#ffd23a', .2 + .15 * Math.sin(gt * 4)); break;
       case 'vaultopen': ob('vault', 32, 30, 16, 27, fVault, cx, cy + 3); ell(cx, cy - 8, 6, 8, '#06040a'); glow(cx, cy - 8, 16, '#ffb04a', .35 + .1 * Math.sin(gt * 2)); tlabels.push(['Old vault', cx, cy + 10, '#ffe9a0', .65]); break;
