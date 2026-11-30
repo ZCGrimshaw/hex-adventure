@@ -1065,7 +1065,7 @@
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 113;
+  const BUILD = 114;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -2859,6 +2859,11 @@
     P.bag.forEach(e => t.loot.push(toLoot(e))); P.bag = []; }
     if (t.loot.length) t.grave = true;
     const half = Math.floor(P.xp / 2); P.xp -= half;
+    if (!inCave && m && !m.boss && !m.dnest) {   // how long the monster that beat you leaves you alone depends on how deep you are
+      const d = S.revealed; m.roam = false; m.hunted = false; m.hunt = undefined;
+      m.spare = d < 150 ? { g: key(t.q, t.r) } : { n: d < 250 ? 15 : d < 350 ? 10 : d < 450 ? 6 : 3, agg: d < 250 ? 0 : d < 350 ? 1 : d < 450 ? 2 : 3 };
+    }
+    if (m && m.spare && S.deaths < skullCap()) later(() => toast(m.spare.g ? m.name + ' has lost interest in you. Go get your gear back safely.' : m.name + ' lets you be... for now. Get your gear back quickly.'), 3200);
     if (inCave) { t.graveXp = (t.graveXp || 0) + half; t.grave = true; } else { m.heldXp += half; m.hp = Math.min(m.maxHp, m.hp + Math.round((m.maxHp - m.hp) * .5)); }
     if (S.deaths >= skullCap()) return gameOver();
     guy.q = S.cp.q; guy.r = S.cp.r; const w = toWorld(guy.q, guy.r); guy.x = w.x; guy.y = w.y; guy.mv = null; guy.target = null; guy.prev = null; if (pet) { pet.q = guy.q; pet.r = guy.r; pet.x = w.x - 10; pet.y = w.y; pet.hp = pet.max; }
@@ -2991,6 +2996,12 @@
   function roamTick() {
     const pt = curTile();
     for (const m of [...mons.values()]) {
+      // the monster that just beat you lets you be for a while (forever before tile 150, while your gear still lies there)
+      if (m.spare) {
+        if (m.spare.g) { const gtile = tiles.get(m.spare.g); if (gtile && gtile.loot.length) continue; m.spare = null; m.hunt = gt + 90 + rnd() * 60; }
+        else if (m.spare.n-- > 0) continue;
+        else { const a = m.spare.agg; m.spare = null; if (a >= 1) { m.roam = true; m.cool = 0; } if (a >= 2) { m.hunted = true; if (gt - lastScent > 8) { lastScent = gt; toast(m.name + (a >= 3 ? ' is coming back to finish you off!' : ' is back on your trail!')); } } }
+      }
       // every ordinary monster you have discovered eventually catches your scent and starts hunting you
       if (!m.roam && !S.cave && !m.boss && !m.warden && !m.dnest && !m.mist && !m.guardian && m.base !== MIMIC) {
         if (m.hunt === undefined) m.hunt = gt + 90 + rnd() * 60;
