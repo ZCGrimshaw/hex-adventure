@@ -286,6 +286,7 @@
 <div id="plate" class="modal"><div class="bx" id="plateBox" style="width:min(680px,95vw);border-color:#c8d0e0"></div></div>
 <div id="smith" class="modal"><div class="bx" id="smithBox" style="width:min(640px,95vw);border-color:#ff9a3a"></div></div>
 <div id="shop" class="modal"><div class="bx" id="shopBox" style="width:min(940px,96vw);border-color:#ffd23a"></div></div>
+<div id="eqv" class="modal"><div class="bx" id="eqvBox" style="width:min(1060px,96vw);max-height:92vh;overflow:auto"></div></div>
 <div id="inspect" class="modal"><div class="bx" id="inspectBox" style="width:min(520px,95vw);text-align:center"></div></div>
 <div id="stash" class="modal"><div class="bx" id="stashBox"></div></div>
 <div id="skills" class="modal"><div class="bx" id="skillsBox" style="width:min(860px,96vw)"></div></div>
@@ -1065,7 +1066,7 @@
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 114;
+  const BUILD = 115;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -3955,12 +3956,32 @@
     if (tc >= 4) pr.push({ x: 0, y: -15.6, rx: .6, ry: 4.8, rz: .8, z: 4.3, p: 4, c: shade(tun, -.32), spec: .5 });
     if (tc >= 6) pr.push({ x: 0, y: -16.4, rx: 1.5, ry: 1.5, rz: .7, z: 4.9, p: 2, c: tc === 7 ? GOLDR : '#e8d0ff', spec: 1 });
     if ((e.boots && e.boots.tier || 0) >= 5) for (const sd of [-1, 1]) pr.push({ x: sd * 5.8, y: -5.6, rx: .6, ry: 1.9, rz: .6, a: -sd * .8, c: shade(bt, .45), spec: .6 });
-    if (e.weapon) { const w = e.weapon, wt = w.tier || 1, wc = w.col;
-      if (wt === 1) pr.push({ x: 11.4, y: -18.5, rx: 1.5, ry: 7.2, rz: 1.4, z: 1.5, a: .25, p: 3, c: '#8a5a2a', tex: .3 }, { x: 12.2, y: -24, rx: 2.5, ry: 3.9, rz: 2.3, z: 1.5, a: .25, p: 3, c: '#a8723a', tex: .3 }, { x: 11.4, y: -24.6, rx: .7, ry: .7, rz: .7, z: 3.6, c: wc, spec: 1 }, { x: 13, y: -22.4, rx: .7, ry: .7, rz: .7, z: 3.4, c: wc, spec: 1 });
-      else { const ry = 6.5 + wt * .55, bx = 9.4 + ry * .25, by = -10.5 - ry, rx = .9 + (wt >= 4 ? .3 : 0) + (wt === 7 ? .4 : 0);
+    const wk = e.weapon ? e.weapon.wc || (e.weapon.tier === 1 ? 'club' : 'sword') : '';
+    if (e.weapon && !/^(club|sword|saber|dagger|rapier|gsword)$/.test(wk)) {   // hafted weapons: a shaft through the hand, then the head
+      const w = e.weapon, wt = w.tier || 1, wc = w.col, A = .25, P2 = (sAx, off) => [9.4 + sAx * .247 + (off || 0) * .969, -10.5 - sAx * .969 + (off || 0) * .247];
+      const L = { axe: [-3, 15], baxe: [-6, 21], mace: [-3, 13], flail: [-3, 9], hammer: [-3, 14], whammer: [-7, 21], spear: [-10, 24], halberd: [-11, 26], scythe: [-11, 26], staff: [-12, 24], whip: [-3, 5] }[wk];
+      const mid = P2((L[0] + L[1]) / 2), wood = wk === 'whip' ? '#5a3418' : '#7a4a22', top = P2(L[1]);
+      pr.push({ x: mid[0], y: mid[1], rx: wk === 'staff' ? 1.05 : .85, ry: (L[1] - L[0]) / 2, rz: .85, z: 1.5, a: A, p: 3, c: wood, tex: .25 });
+      const M = (o) => Object.assign({ z: 1.6, a: A, c: wc, spec: 1, sh: 40 }, o), at = (sAx, off, o) => { const q = P2(sAx, off); pr.push(M(Object.assign({ x: q[0], y: q[1] }, o))); };
+      if (wk === 'axe') at(L[1] - 2.5, 2.4, { rx: 2.4, ry: 3, rz: .6, p: 3 });
+      if (wk === 'baxe') { at(L[1] - 3, 3, { rx: 3, ry: 4, rz: .6, p: 3 }); at(L[1] - 3, -3, { rx: 3, ry: 4, rz: .6, p: 3 }); }
+      if (wk === 'mace') { at(L[1], 0, { rx: 2.5, ry: 2.5, rz: 2.5 }); for (const [o1, o2] of [[2.6, 0], [-2.6, 0], [0, 2.6], [0, -2.6]]) at(L[1] + o1, o2, { rx: .7, ry: .7, rz: .7, c: shade(wc, .3) }); }
+      if (wk === 'flail') { for (let i = 1; i <= 3; i++) at(L[1] + i * 1.3, i * .9, { rx: .45, ry: .45, rz: .45, c: '#9a9aa8' }); at(L[1] + 5.4, 3.8, { rx: 2.3, ry: 2.3, rz: 2.3 }); for (const [o1, o2] of [[2.4, 0], [-2.4, 0], [0, 2.4], [0, -2.4]]) at(L[1] + 5.4 + o1, 3.8 + o2, { rx: .6, ry: .6, rz: .6, c: shade(wc, .3) }); }
+      if (wk === 'hammer') at(L[1] - 1, 0, { rx: 3.4, ry: 1.9, rz: 1.9, p: 6 });
+      if (wk === 'whammer') { at(L[1] - 1.5, 0, { rx: 4.6, ry: 2.6, rz: 2.4, p: 6 }); at(L[1] + 2, 0, { rx: .7, ry: 1.8, rz: .7 }); }
+      if (wk === 'spear') at(L[1] + 2.4, 0, { rx: 1.1, ry: 3, rz: .5, p: 2 });
+      if (wk === 'halberd') { at(L[1] + 2, 0, { rx: .7, ry: 2.6, rz: .5 }); at(L[1] - 2.5, 2.6, { rx: 2.4, ry: 3, rz: .5, p: 3 }); at(L[1] - 2, -1.8, { rx: 1.3, ry: .5, rz: .5 }); }
+      if (wk === 'scythe') { const q = P2(L[1] - .5, -3.6); pr.push(M({ x: q[0], y: q[1], rx: 4.4, ry: .9, rz: .5, a: A - .35, p: 2 })); }
+      if (wk === 'staff') { for (const sAx of [L[0] + 1, L[1] - 1]) at(sAx, 0, { rx: 1.3, ry: 1.1, rz: 1.3, c: GOLDR }); at(L[1] + 1.4, 0, { rx: 1.4, ry: 1.4, rz: 1.4, c: w.gem || wc }); }
+      if (wk === 'whip') for (let i = 0; i < 4; i++) pr.push({ x: 11.8 + Math.cos(i * 1.6) * 3, y: -4 + Math.sin(i * 1.6) * 2.4, rx: 3.2, ry: .55, rz: .55, z: 1.2, a: i * .8, c: '#6a4020', tex: .2 });
+      if (wt >= 4 && wk !== 'whip' && wk !== 'staff') at(L[1] - 4.5, 0, { rx: .6, ry: .6, rz: .6, z: 2.4, c: GOLDR });
+      pr.push({ x: 8.3, y: -8.6, rx: .9, ry: .9, rz: .9, z: 1.4, c: shade(wood, .15), spec: .4 });
+    } else if (e.weapon) { const w = e.weapon, wt = Math.max(e.weapon.tier || 1, wk === 'club' ? 1 : 2), wc = w.col, kL = { dagger: .55, rapier: 1.12, gsword: 1.35, saber: 1, sword: 1 }[wk] || 1, kW = { dagger: 1.1, rapier: .55, gsword: 1.4 }[wk] || 1;
+      if (wk === 'club') pr.push({ x: 11.4, y: -18.5, rx: 1.5, ry: 7.2, rz: 1.4, z: 1.5, a: .25, p: 3, c: '#8a5a2a', tex: .3 }, { x: 12.2, y: -24, rx: 2.5, ry: 3.9, rz: 2.3, z: 1.5, a: .25, p: 3, c: '#a8723a', tex: .3 }, { x: 11.4, y: -24.6, rx: .7, ry: .7, rz: .7, z: 3.6, c: wc, spec: 1 }, { x: 13, y: -22.4, rx: .7, ry: .7, rz: .7, z: 3.4, c: wc, spec: 1 });
+      else { const ry = (6.5 + wt * .55) * kL, bx = 9.4 + ry * .25, by = -10.5 - ry, rx = (.9 + (wt >= 4 ? .3 : 0) + (wt === 7 ? .4 : 0)) * kW;
         pr.push({ x: bx, y: by, rx, ry, rz: .7, z: 1.5, a: .25, p: 6, c: wc, spec: 1, sh: 40 });
         if (wt >= 3) pr.push({ x: bx, y: by, rx: .28, ry: ry * .78, rz: .8, z: 2, a: .25, p: 6, c: shade(wc, -.4), spec: .5 });
-        if (wt === 5) pr.push({ x: bx + 1.5, y: by - ry + 1, rx: .8, ry: 2, rz: .7, z: 1.5, a: .75, p: 6, c: wc, spec: 1, sh: 40 });
+        if (wt === 5 || wk === 'saber') pr.push({ x: bx + 1.5, y: by - ry + 1, rx: .8, ry: 2, rz: .7, z: 1.5, a: .75, p: 6, c: wc, spec: 1, sh: 40 });
         if (wt === 6) pr.push({ x: bx, y: by - 1, rx: .5, ry: .5, rz: .5, z: 2.6, c: '#efdcff', spec: 1 }, { x: bx, y: by + 3, rx: .5, ry: .5, rz: .5, z: 2.6, c: '#efdcff', spec: 1 });
         pr.push({ x: 9.4, y: -11.6, rx: wt >= 4 ? 3.8 : 2.8, ry: .8, rz: 1, z: 1.6, a: .25, p: 6, c: wt >= 4 ? GOLDR : shade(wc, -.3), spec: .8 });
         if (wt >= 4) pr.push({ x: 6.1, y: -12.4, rx: .7, ry: 1.1, rz: .8, z: 1.6, a: -.5, p: 6, c: GOLDR, spec: .8 }, { x: 12.7, y: -10.8, rx: .7, ry: 1.1, rz: .8, z: 1.6, a: -.5, p: 6, c: GOLDR, spec: .8 });
@@ -3988,7 +4009,7 @@
     } else pr.push({ x: .3, y: -31.4, rx: 6.3, ry: 3.6, rz: 5.9, c: '#c8303a' }, { x: 0, y: -29.9, rx: 6.4, ry: 1.1, rz: 6.1, p: 5, c: '#a02630' }, { x: -6.6, y: -28.5, rx: 1.1, ry: 2.6, rz: .8, a: .5, z: -.5, c: '#c8303a' });
     return { w: 42, h: 60, ax: 19, ay: 56, top: .68, prims: pr, post: eyesP([[-2.1, -27.6], [2.5, -27.6]], 1) };
   }
-  const heroKey = (fr, f) => { const e = P.eq; return 'H|' + [e.helmet && e.helmet.col, e.chest && e.chest.col, e.legs && e.legs.col, e.boots && e.boots.col, e.weapon && e.weapon.col, e.shield && e.shield.col, ...['helmet', 'chest', 'legs', 'boots', 'weapon', 'shield'].map(s => e[s] ? e[s].tier : 0), fr, f].join('|'); };
+  const heroKey = (fr, f) => { const e = P.eq; return 'H|' + [e.helmet && e.helmet.col, e.chest && e.chest.col, e.legs && e.legs.col, e.boots && e.boots.col, e.weapon && e.weapon.col, e.weapon && e.weapon.wc, e.shield && e.shield.col, ...['helmet', 'chest', 'legs', 'boots', 'weapon', 'shield'].map(s => e[s] ? e[s].tier : 0), fr, f].join('|'); };
   function heroLP(fr, f) {
     const e = P.eq, k = heroKey(fr, f);
     if (WARM.job && WARM.job.k === k) WARM.job = null;
@@ -4843,6 +4864,32 @@
     $('inspect').style.display = 'flex'; inspectOpen = true;
   }
   let inspectOpen = false, inspSrc = '';
+  // everything you are wearing, side by side, with all the details
+  function openEquipView() {
+    if (B || S.state !== 'play') return;
+    const card = (sl, lab) => { const it = P.eq[sl]; if (!it) return '<div class="gc none" style="min-height:200px"><div class="gt">' + lab + '</div><div class="dim" style="margin-top:60px">Empty</div></div>';
+      let li = ''; for (const [k, n] of STATS) if (it[k]) li += '<div style="display:flex;justify-content:space-between"><span class="dim">' + n + '</span><b>+' + it[k] + '</b></div>';
+      if (sl === 'weapon') { li += '<div style="display:flex;justify-content:space-between"><span class="dim">Damage</span><b>x' + (it.dm || 1) + '</b></div><div style="display:flex;justify-content:space-between"><span class="dim">Speed</span><b>x' + (it.spd || 1) + '</b></div>';
+        if (it.pierce) li += '<div style="display:flex;justify-content:space-between"><span class="dim">Armour pierce</span><b>' + Math.round(it.pierce * 100) + '%</b></div>';
+        li += '<div class="dim" style="font-size:11px;margin-top:3px">' + (it.th ? 'Two-handed: no shield' : 'One-handed') + ((it.spd || 1) > 1 ? ' · lands bonus strikes' : (it.spd || 1) < 1 ? ' · leaves openings' : '') + '</div>'; }
+      if (it.el) li += '<div style="color:' + ELS[it.el].col + ';margin-top:3px">' + ELS[it.el].n + ' enchanted' + (it.elv ? ' (level ' + it.elv + ')' : '') + '</div>';
+      if (it.up) li += '<div class="dim" style="margin-top:3px">Reforged +' + it.up + ' of ' + Math.max(upCap(), it.up) + '</div>';
+      if (it.obs) li += '<div style="color:#c890ff">Obsidian tempered ' + it.obs + ' / 3</div>';
+      if (it.set === 'obsidian') li += '<div style="color:#c890ff">Obsidian Set piece</div>';
+      if (it.asc) li += '<div style="color:#ffe14a">Ascended ' + it.asc + '</div>';
+      return '<div class="gc" data-ev="' + sl + '" style="cursor:pointer;min-height:200px;text-align:left"><div class="gt" style="text-align:center">' + lab + '</div><div class="gi" style="margin:4px auto;border-color:' + it.col + ';box-shadow:0 0 10px ' + it.col + '66"><img src="' + gearIconURL(it) + '"></div>' +
+        '<div class="gn" style="text-align:center;color:' + it.col + '">' + it.name + '</div><div class="dim" style="text-align:center;font-size:11px;margin-bottom:6px">Tier ' + (it.tier || 1) + ' &middot; power ' + Math.round(gpower(it)) + '</div><div style="font-size:12px;line-height:1.55">' + li + '</div></div>'; };
+    const sc = setCount(), tot = (k) => Object.values(P.eq).reduce((a, g) => a + (g && g[k] || 0), 0);
+    let h = '<h2 style="letter-spacing:3px">YOUR EQUIPMENT</h2><div style="display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin-bottom:10px;font-size:14px">' +
+      '<span>Attack <b style="color:#ffd23a">' + pAtk() + '</b></span><span>Defense <b style="color:#9fd8ff">' + pDef() + '</b></span><span>Max HP <b style="color:#ff8a8a">' + maxHP() + '</b></span><span>Max MP <b style="color:#8ab0ff">' + maxMP() + '</b></span>' +
+      '<span>Crit <b>' + tot('crit') + '%</b></span><span>Flee <b>' + tot('flee') + '%</b></span>' + (sc ? '<span style="color:#c890ff">Obsidian Set ' + sc + ' / 5</span>' : '') + '</div>';
+    h += '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(225px,1fr));gap:10px">' + SLOTS.map(([sl, lab]) => card(sl, lab)).join('') + '</div>';
+    h += '<div style="text-align:center;margin-top:12px"><span class="dim" style="font-size:12px">Click a piece for the full comparison view &nbsp;</span><button class="act" data-evx="1">Close</button></div>';
+    $('eqvBox').innerHTML = h; $('eqv').style.display = 'flex'; springOpen = true;
+  }
+  function closeEquipView() { $('eqv').style.display = 'none'; springOpen = false; }
+  if (!TEST) { $('eqvBox').onclick = (e) => { if (e.target.closest('[data-evx]')) return closeEquipView(); const c = e.target.closest('[data-ev]'); if (c) { const g = P.eq[c.dataset.ev]; closeEquipView(); inspectGear(g, SLOTS.map(x => P.eq[x[0]]).filter(Boolean), 'eqv'); } };
+    $('eqv').onclick = (e) => { if (e.target.id === 'eqv') closeEquipView(); }; }
   function inspectCycle(d) { if (inspList.length < 2) return; inspIdx = (inspIdx + d + inspList.length) % inspList.length; inspectGear(inspList[inspIdx], inspList, inspSrc); }
   function closeInspect() { inspectOpen = false; $('inspect').style.display = 'none'; }
   function gearInfoHTML() {
@@ -4877,7 +4924,7 @@
     { const hpp = Math.max(0, Math.min(100, Math.round(100 * P.hp / mh))); $('bStat').style.setProperty('--hp', hpp); $('bStatIn').textContent = P.lvl; $('bStat').classList.toggle('sp', P.sp > 0);
       $('bHpB').style.width = hpp + '%'; $('bMpB').style.width = Math.max(0, Math.min(100, Math.round(100 * P.mp / mm))) + '%'; }
     let g = '<h4 id="gearT">GEAR<span>ATK ' + pAtk() + ' · DEF ' + pDef() + '</span></h4><div class="body"><div class="ggrid">';
-    for (const [sl, label] of SLOTS) { const it = P.eq[sl]; g += '<div class="gs' + (it ? '' : ' empty') + '" data-g="' + sl + '" title="' + (it ? it.name + ': ' + gearDesc(it) : label + ': empty') + '">' + (it ? img(gearIconURL(it)) : '<span>' + label + '</span>') + '</div>'; }
+    for (const [sl, label] of SLOTS) { const it = P.eq[sl]; g += '<div class="gs' + (it ? '' : ' empty') + '" data-g="' + sl + '" title="' + (it ? it.name + ': ' + gearDesc(it) + ' (click for all your gear)' : label + ': empty') + '" style="cursor:pointer">' + (it ? img(gearIconURL(it)) : '<span>' + label + '</span>') + '</div>'; }
     $('gear').innerHTML = g + '</div><div id="gearInfo">' + gearInfoHTML() + '</div></div>';
     tidyLoadout();
     const known = activeSpells();
@@ -4944,7 +4991,7 @@
     $('stashBtn').onclick = () => { if (B || S.state !== 'play' || stashOpen) return; openStash(); };
     $('spells').onclick = (e) => { const b = e.target.closest('[data-k]'); if (b) selectSpell(b.dataset.k); };
     $('gear').onmouseover = (e) => { const c = e.target.closest('[data-g]'), v = c ? c.dataset.g : null; if (v !== gearHover) { gearHover = v; const gi = $('gearInfo'); if (gi) gi.innerHTML = gearInfoHTML(); } };
-    $('gear').onclick = (e) => { if (!isPhone() && e.target.closest('#gearT')) $('gear').classList.toggle('min'); };
+    $('gear').onclick = (e) => { if (!isPhone() && e.target.closest('#gearT')) $('gear').classList.toggle('min'); else if (!isPhone() && e.target.closest('[data-g]')) openEquipView(); };
   }
 
   let stSel = null, stQty = 1;
@@ -6492,6 +6539,7 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
     if (e.key === 'Escape' && warpMode) { endWarp(); return; }
     if (e.key === 'Escape') { const any = inspectOpen || shopOpen || menuOpen || bookOpen || hallOpen || skillsOpen || aim || stashOpen || craftOpen || bagSel !== null || smithOpen || plateOpen || inflOpen || cheerOpen || springOpen || $('skillAlert').style.display === 'flex';
       if (!any && S.state === 'play' && !B) { openMenu('pause'); return; }
+      if ($('eqv').style.display === 'flex') closeEquipView(); if (TK) closeTalk(); if (PZ) pzClose();
       if (cheerOpen) closeCheer(); if (plateOpen) closePlate(); if (inflOpen) closeInfl(); if (inspectOpen) closeInspect(); else if (shopOpen) closeShop(); if (menuOpen) closeMenu(); if (bookOpen) closeBook(); if (inspectOpen) closeInspect(); if (hallOpen) closeHall(); if (skillsOpen) closeSkills(); if (aim) { aim = null; hudDirty = true; } if (stashOpen) closeStash(); if (craftOpen) closeCraft(); if (bagSel !== null) { bagSel = null; hudDirty = true; } } });
   window.addEventListener('contextmenu', (e) => e.preventDefault());
   // ---------- long press for info (menu option): hold anything with a description to read it ----------
