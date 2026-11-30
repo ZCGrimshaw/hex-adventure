@@ -73,6 +73,7 @@
   .act small { display:block; font-weight:400; font-size:10px; margin-top:2px; }
   .act.off, .btn.off { background:linear-gradient(#c4ccc7,#a3ada7); color:#000; box-shadow:0 3px 0 #59635d; opacity:1; }
   .act.off small, .btn.off small { color:#111; }
+  .act.off.poor { background:linear-gradient(#fff3b0,#e8d77a); box-shadow:0 3px 0 #a8943a; color:#000; }
   .act.buy { background:linear-gradient(#ffe9a0,#f0c040); box-shadow:0 3px 0 #8a6a1a; }
   .act.hot { background:linear-gradient(#d0f4ff,#7ad0ff); box-shadow:0 3px 0 #2a6a9a; }
   .btn { padding:6px 12px; height:52px; }
@@ -160,7 +161,7 @@
   .spell { position:relative; width:52px; height:52px; box-sizing:border-box; border:2px solid #6a5ab0; border-radius:8px; background:linear-gradient(#241c3c,#120e20); cursor:pointer; padding:0; display:flex; align-items:center; justify-content:center; }
   .spell img { width:32px; height:32px; } .spell u { position:absolute; left:4px; top:1px; font-size:10px; text-decoration:none; color:#fff; font-weight:700; }
   .spell i { position:absolute; right:3px; bottom:1px; font-size:10px; font-style:normal; color:#a8c0ff; font-weight:700; }
-  .spell.on { border-color:#ffe14a; box-shadow:0 0 12px #ffe14a; } .spell.off { opacity:.7; filter:grayscale(.6); } .spell:hover { border-color:#c8b8ff; }
+  .spell.on { border-color:#ffe14a; box-shadow:0 0 12px #ffe14a; } .spell.off { opacity:1; filter:none; background:linear-gradient(#fff3b0,#e8d77a); border-color:#b8a040; color:#000; } .spell.off * { color:#000 !important; } .spell:hover { border-color:#c8b8ff; }
   .sep { width:2px; align-self:stretch; background:#2b3d31; margin:0 2px; }
   .nosp { font-size:10px; color:#a8bcae; text-align:center; width:78px; font-weight:400; line-height:1.3; text-shadow:none; }
   #lvlBanner { position:fixed; left:0; right:0; top:14%; z-index:40; text-align:center; pointer-events:none; opacity:0; }
@@ -1000,6 +1001,7 @@
   function deleteSave() { if (!canSave()) return; idbDo('readwrite', st => st.delete('run')).catch(() => {}); }
   // older saves keep loading after updates: any field a newer version added gets its starting value
   function migrate(d) {
+    try { for (const t of (d.tiles || [])) { const o = Array.isArray(t) ? t[1] : t; if (o && o.dug && o.type === 'grass') o.type = 'rubble'; } } catch (e) {}
     d.P = Object.assign({ ess: { fire: 0, ice: 0, storm: 0, earth: 0 }, ammo: { arrow: 0, farrow: 0, iarrow: 0, parrow: 0 }, tt: 0, hire: null, charm: null, hold: {}, brick: 0, sbrick: 0, bagCap: 6, sp: 0, sk: {}, lock: {}, awk: 0, loadout: null, seen: {}, known: {}, spells: {}, spts: 0, bHp: 0, bAtk: 0, gold: 0, bag: [] }, d.P);
     if (!d.P.hold) d.P.hold = {};
     for (const k in d.P.hold) if (!Array.isArray(d.P.hold[k])) delete d.P.hold[k];   // build 72 saved holds by item kind; they are now per box
@@ -1063,7 +1065,7 @@
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 112;
+  const BUILD = 113;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -1287,7 +1289,7 @@
       case 'lake': t.type = type; addDue(['vines', 'tree', 'tree', 'tree']); break;
       case 'cdoor': t.type = type; addDue(['crystal', 'crystal']); break;
       case 'hireling': t.type = type; t.hire = makeHireling(d); break;
-      case 'smith': t.type = type; break;
+      case 'smith': t.type = unlocked('smith') ? type : 'grass'; break;
       case 'town': t.type = type; t.tn = townName(); break;
       case 'castle': t.type = type; t.tn = castleName(); break;
       case 'merchant': t.type = type; t.stock = [
@@ -1424,9 +1426,9 @@
       c = { town: true, name: t.tn || townName(), entrance: { q: t.q, r: t.r }, saved: { tiles, mons }, d: S.revealed, n: 0, max: 0, guardAt: 0, guard: null, petHomes: [], braced: 0, realm: false };
       S.cave = c; stats.towns = (stats.towns || 0) + 1; tiles = new Map(); mons = new Map(); particles = [];
       // the town is planned up front but revealed one hex at a time as you walk its streets; buildings sit a street apart
-      const bs = shuffle(['store', 'spellshop', 'smith', 'enchanter', ...shuffle(TOWN_EXTRA).slice(0, 2)]), plan = {};
+      const bs = shuffle(['store', 'spellshop', unlocked('smith') ? 'smith' : '', 'enchanter', ...shuffle(TOWN_EXTRA).slice(0, 2)]), plan = {};
       for (let q = -2; q <= 2; q++) for (let r = -2; r <= 2; r++) if (hd(q, r) >= 1 && hd(q, r) <= 2) plan[key(q, r)] = 'road';
-      DIRS.forEach(([a, b], i) => { plan[key(2 * a, 2 * b)] = bs[i]; });
+      DIRS.forEach(([a, b], i) => { if (bs[i]) plan[key(2 * a, 2 * b)] = bs[i]; else delete plan[key(2 * a, 2 * b)]; });
       const ring3 = []; for (let q = -3; q <= 3; q++) for (let r = -3; r <= 3; r++) if (hd(q, r) === 3) ring3.push([q, r]);
       const ft = pick(ring3); plan[key(ft[0], ft[1])] = 'fortune';
       c.plan = plan;
@@ -2447,7 +2449,7 @@
   function dig(t) {
     if (!t || t.type !== 'grass' || t.dug || S.cave) return;
     const i = P.bag.indexOf('shovel'); if (i < 0 && P.tool !== 'shovel') return;
-    t.dug = true; stats.digs = (stats.digs || 0) + 1; P.digs = (P.digs || 20) - 1;
+    t.dug = true; t.type = 'rubble'; stats.digs = (stats.digs || 0) + 1; P.digs = (P.digs || 20) - 1;
     if (P.digs <= 0) { if (P.tool === 'shovel') P.tool = null; else P.bag.splice(i, 1); P.digs = 20; later(() => toast('Your shovel snaps in half! Time to make a new one.'), 900); }
     const w = toWorld(t.q, t.r), d = S.revealed, row = wpick(DIGC.map((r, k) => [k, r[0]])), [, say, get] = DIGC[row]; burst(w.x, w.y, 14, ['#8a6a3a', '#5a3a1e', '#c8a060'], 40, -30);
     let msg = say(); const got = get ? get() : null;
@@ -3477,7 +3479,6 @@
     const ty = t.type, vr = varOf(t);
     if (t.ash && ty === 'grass') for (let i = 0; i < 8; i++) px(cx + (hash(t.q * 7 + i) - .5) * 40, cy + (hash(t.r * 5 + i + 3) - .5) * 18, 2, 1, '#1a120e');
     if (t.ash && t.type === 'grass') { ell(cx, cy + 1, 7, 3, '#2a2522'); ell(cx, cy + 1, 4, 1.6, '#4a423c'); }
-    if (t.dug && ty === 'grass') { ell(cx + 8, cy + 4, 8, 3.5, '#3a2412'); ell(cx + 8, cy + 3.4, 6, 2.4, '#5a3a1e'); ell(cx + 2, cy + 5, 3, 1.4, '#6a4a28'); }
     if (t.stump) ob('stump', 12, 10, 6, 8, fStump, cx - 12, cy + 1);
     switch (ty) {
       case 'tree': ob('tree' + vr, 40, 48, 20, 44, fTree(vr), cx - 10, cy + 2, undefined, Math.round(Math.sin(gt * 1.3 + t.q * 1.7 + t.r) * .8)); break;
@@ -3579,7 +3580,7 @@
         else if (Math.floor(gt) % 3 === 0) { const ic = ICONC.fish; if (ic) G.drawImage(ic, bx + 8, by - 22); }
       } break;
       case 'cdoor': ob('cdoor', 34, 32, 17, 29, fCdoor, cx, cy + 3); glow(cx, cy - 10, 24, '#7ae8ff', .35 + .15 * Math.sin(gt * 2)); break;
-      case 'rubble': ob('rubble', 28, 14, 14, 8, fRubble, cx, cy + 1); break;
+      case 'rubble': if (!t.dug) ob('rubble', 28, 14, 14, 8, fRubble, cx, cy + 1); break;
       case 'lakeice': for (let i = 0; i < 4; i++) { const x = cx - 18 + hash(i + t.q) * 30, y = cy - 6 + hash(i + t.r) * 10; line(x, y, x + 6, y + 2, '#ffffff'); line(x + 6, y + 2, x + 9, y - 1, '#86c2e6'); } ell(cx + 8, cy + 3, 4, 2, '#5aa0c8'); break;
       case 'stalag': ob('stalag' + (vr % 2), 40, 26, 20, 22, fStalag, cx + (vr % 2 ? 4 : -4), cy + 3); break;
       case 'shrooms': ob('shroom' + t.units, 30, 18, 15, 14, fShrooms(t.units), cx - 6, cy + 3); glow(cx - 6, cy - 4, 18, '#3ad8c8', .4 + .1 * Math.sin(gt * 2 + t.q)); break;
@@ -6368,11 +6369,11 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
     $('bBear').textContent = pet ? petName().replace(/^./, c => c.toUpperCase()) + ' buddy HP ' + pet.hp + ' / ' + pet.max : '';
     $('bMhp').style.width = pct(m.hp, m.maxHp); $('bMhpT').textContent = 'HP ' + m.hp + ' / ' + m.maxHp;
     $('bLog').innerHTML = B.log.map((l, i) => '<div style="opacity:' + (i === B.log.length - 1 ? 1 : .6) + '">' + l + '</div>').join('');
-    const btn = (label, sub, act, arg, off) => '<button class="act' + (off ? ' off' : '') + '" data-b="' + act + '" data-arg="' + (arg === undefined ? '' : arg) + '">' + label + (sub ? '<small>' + sub + '</small>' : '') + '</button>';
+    const btn = (label, sub, act, arg, off) => '<button class="act' + (off ? ' off' + (off === 'poor' ? ' poor' : '') : '') + '" data-b="' + act + '" data-arg="' + (arg === undefined ? '' : arg) + '">' + label + (sub ? '<small>' + sub + '</small>' : '') + '</button>';
     let h = '';
     if (B.turn === 'done') h = B.result === 'fled' ? '' : btn('Continue', '', 'close');
     else if (B.turn === 'enemy') h = '<div class="small">...</div>';
-    else if (B.menu === 'magic') { for (const k of activeSpells().filter(x => x !== 'recall')) h += btn(SPELLS[k].name, SPELLS[k].cost + ' MP · ' + SPELLS[k].desc, 'magic', k, P.mp < SPELLS[k].cost); h += btn('Back', '', 'menu', 'main'); }
+    else if (B.menu === 'magic') { for (const k of activeSpells().filter(x => x !== 'recall')) h += btn(SPELLS[k].name, SPELLS[k].cost + ' MP · ' + SPELLS[k].desc, 'magic', k, P.mp < SPELLS[k].cost && 'poor'); h += btn('Back', '', 'menu', 'main'); }
     else if (B.menu === 'bow') { for (const [k, nm, ds] of [['arrow', 'Arrow', ''], ['farrow', 'Fire arrow', 'extra damage'], ['iarrow', 'Ice arrow', 'freezes (not bosses)'], ['parrow', 'Poison arrow', 'poisons']]) if (ammo(k)) h += btn('<img class="px' + (GURL.has(ICONURL[k]) ? ' sm' : '') + '" src="' + ICONURL[k] + '" style="width:18px;height:18px;vertical-align:middle"> ' + nm, ammo(k) + ' left' + (ds ? ' · ' + ds : ''), 'shoot', k); h += btn('Back', '', 'menu', 'main'); }
     else if (B.menu === 'items') { P.bag.forEach((id, i) => { if (battleUsable(id)) h += btn('<img class="px' + (GURL.has(ICONURL[id]) ? ' sm' : '') + '" src="' + ICONURL[id] + '" style="width:18px;height:18px;vertical-align:middle"> ' + ITEMS[id].name, ITEMS[id].d, 'item', i); }); h += btn('Back', '', 'menu', 'main'); }
     else {
