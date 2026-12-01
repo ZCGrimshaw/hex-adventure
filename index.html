@@ -271,6 +271,7 @@
   <div id="tBody"></div>
 </div></div>
 <div id="pz" class="modal"><div class="bx" id="pzBox" style="width:min(560px,96vw);border-color:#c8a0ff"></div></div>
+<div id="boot" style="position:fixed;inset:0;z-index:100000;background:#05040c;display:flex;align-items:center;justify-content:center;color:#9ae8ff;font:600 16px sans-serif;letter-spacing:2px">LOADING...</div>
 <div id="awaken" class="modal"></div>
 <div id="gmenu" class="modal"><div class="bx" id="menuBox" style="width:min(760px,96vw)"></div></div>
 <div id="spellbook" class="modal"><div class="bx" id="bookBox" style="width:min(560px,95vw)"></div></div>
@@ -1066,7 +1067,7 @@
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 118;
+  const BUILD = 119;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -6625,7 +6626,8 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
   window.addEventListener('resize', resize);
   if (!TEST) buildIcons();
   resize(); newGame(true);
-  loadSaved().then(found => { if (!found) startOnline(); });
+  { const bootDone = () => { const b = $('boot'); if (b) { b.style.transition = 'opacity .25s'; b.style.opacity = '0'; setTimeout(() => b.remove(), 280); } };   // hide the blank new world until any saved run has loaded
+    loadSaved().then(found => { if (!found) startOnline(); }).catch(() => {}).finally(() => requestAnimationFrame(() => requestAnimationFrame(bootDone))); setTimeout(bootDone, 4000); }
   setTimeout(checkUpdate, 8000);
   if (window.innerWidth < 760 && !TEST) $('gear').classList.add('min');
   try { if (!TEST && !window.matchMedia('(max-width:760px)').matches && localStorage.getItem('hexstatmin') === '1') $('stat').classList.add('min'); } catch (_) {}
