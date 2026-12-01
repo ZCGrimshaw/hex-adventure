@@ -1066,7 +1066,7 @@
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 116;
+  const BUILD = 117;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -1418,6 +1418,27 @@
     else if (TOWNB[type]) toast('The ' + TOWNB[type].n + (type === 'fortune' ? ' waits in a quiet corner of town...' : '. Step onto it to go inside'));
     hudDirty = true; saveSoon(); return t;
   }
+  // every town gets its own streets: a few winding roads from the gate, with buildings set off them a street apart
+  function townLayout(bs) {
+    for (let tries = 0; tries < 40; tries++) {
+      const plan = {}, road = new Set([key(0, 0)]), RMAX = 5;
+      const walk = (q, r, n) => { let d = ri(0, 5); for (let i = 0; i < n; i++) { if (rnd() < .35) d = (d + (rnd() < .5 ? 1 : 5)) % 6; const nq = q + DIRS[d][0], nr = r + DIRS[d][1]; if (hd(nq, nr) > RMAX) { d = (d + 3) % 6; continue; } q = nq; r = nr; road.add(key(q, r)); } };
+      const walkers = ri(3, 5); for (let i = 0; i < walkers; i++) walk(0, 0, ri(3, 6));
+      for (let i = 0; i < 2; i++) { const st = pick([...road]).split(',').map(Number); walk(st[0], st[1], ri(2, 4)); }   // side streets
+      const isB = (k) => plan[k] && plan[k] !== 'road', nb = (q, r) => DIRS.map(([a, b]) => key(q + a, r + b));
+      const spots = () => { const out = []; for (let q = -RMAX - 1; q <= RMAX + 1; q++) for (let r = -RMAX - 1; r <= RMAX + 1; r++) { const k = key(q, r); if (road.has(k) || plan[k] || hd(q, r) < 2) continue;
+        const ns = nb(q, r); if (!ns.some(x => road.has(x) && x !== key(0, 0))) continue; if (ns.some(isB)) continue; out.push([q, r]); } return out; };
+      for (const k of road) if (k !== key(0, 0)) plan[k] = 'road';
+      let ok = true;
+      for (const b of bs) { const sp = spots(); if (!sp.length) { ok = false; break; } const [q, r] = pick(sp); plan[key(q, r)] = b; }
+      if (!ok) continue;
+      const sp = spots().sort((a, b) => hd(b[0], b[1]) - hd(a[0], a[1])); if (!sp.length) continue;
+      const [fq, fr] = pick(sp.slice(0, 3)); plan[key(fq, fr)] = 'fortune';
+      return plan;
+    }
+    const plan = {}; for (let q = -2; q <= 2; q++) for (let r = -2; r <= 2; r++) if (hd(q, r) >= 1 && hd(q, r) <= 2) plan[key(q, r)] = 'road';   // fallback: the old round town
+    DIRS.forEach(([a, b], i) => { if (bs[i]) plan[key(2 * a, 2 * b)] = bs[i]; }); plan[key(3, 0)] = 'fortune'; return plan;
+  }
   function enterTown(t) {
     S.caves = S.caves || {}; const k = key(t.q, t.r), old = S.caves[k]; let c;
     if (old) {
@@ -1428,11 +1449,7 @@
       S.cave = c; stats.towns = (stats.towns || 0) + 1; tiles = new Map(); mons = new Map(); particles = [];
       // the town is planned up front but revealed one hex at a time as you walk its streets; buildings sit a street apart
       const bs = shuffle(['store', 'spellshop', unlocked('smith') ? 'smith' : '', 'enchanter', ...shuffle(TOWN_EXTRA).slice(0, 2)]), plan = {};
-      for (let q = -2; q <= 2; q++) for (let r = -2; r <= 2; r++) if (hd(q, r) >= 1 && hd(q, r) <= 2) plan[key(q, r)] = 'road';
-      DIRS.forEach(([a, b], i) => { if (bs[i]) plan[key(2 * a, 2 * b)] = bs[i]; else delete plan[key(2 * a, 2 * b)]; });
-      const ring3 = []; for (let q = -3; q <= 3; q++) for (let r = -3; r <= 3; r++) if (hd(q, r) === 3) ring3.push([q, r]);
-      const ft = pick(ring3); plan[key(ft[0], ft[1])] = 'fortune';
-      c.plan = plan;
+      c.plan = townLayout(bs.filter(Boolean)); Object.assign(plan, c.plan);
       tiles.set(key(0, 0), { q: 0, r: 0, type: 'towngate', born: gt, phase: 0, loot: [], town: true });
       c.stockAt = S.revealed;
       toast('You enter the town of ' + c.name + '. Walk its streets to discover its buildings. Nothing hunts you here.');
