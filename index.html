@@ -1066,7 +1066,7 @@
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 117;
+  const BUILD = 118;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -1414,7 +1414,7 @@
     const w = toWorld(q, r); burst(w.x, w.y, 10, ['#ffe9a0', '#ffffff', '#c4b294'], 40, -20);
     if (c.room === 'vault' && TOWNB[type]) toast('A ghostly shopkeeper looks up from the counter: "A customer! After all these centuries! Everything is 30% off!"');
     else if (type === 'throne') toast('The throne room! ' + (S.quest ? 'The ruler is waiting to hear of your quest.' : 'The ruler of this land looks up, hopeful. Step closer.'));
-    else if (type === 'choir') toast('A ring of singing crystals. Step onto them and they will sing for you');
+    else if (type === 'choir') toast('A ring of singing crystals: the Crystal Wheel of Fate. Step onto it to spin');
     else if (TOWNB[type]) toast('The ' + TOWNB[type].n + (type === 'fortune' ? ' waits in a quiet corner of town...' : '. Step onto it to go inside'));
     hudDirty = true; saveSoon(); return t;
   }
@@ -1547,34 +1547,50 @@
       closeTalk(); cheer('quest', 'Quest complete: ' + q.title + '!', ['"' + pick(['You have the thanks of the whole kingdom!', 'Songs will be sung of this day!', 'I knew you were the one the moment you walked in!', 'Kneel... and rise, Champion of the Realm!']) + '"', '+' + q.gold + ' gold', 'A piece of royal gear: ' + g.name + ' (it waits at your feet)', ...(q.sp ? ['+1 skill point'] : []), ...(q.gem ? ['A space gem from the royal treasury'] : []), ...(q.type === 'egg' ? [calm ? 'The dragon mother senses her egg is safe in royal hands, and flies home in peace' : eggMom() ? 'You fought the dragon mother, so she will not forgive you. She still hunts you' : 'The egg is safe in the royal hatchery'] : [])], '&#128081;');
     }
   }
-  // ---------- the crystal choir: repeat the song the crystals sing. The better you do, the bigger the blessing ----------
+  // ---------- the crystal choir, now the Crystal Wheel of Fate: spin for points. The more points, the bigger the blessing ----------
   let choirOpen = false, CH = null, chAud = null;
   const CHC = [['#ff8a2a', 392], ['#8ae0ff', 494], ['#ffe14a', 587], ['#d0a868', 659]];
   function chTone(i) {
     if (!Mus.on) return; try { if (!chAud) chAud = Mus.ctx || new (window.AudioContext || window.webkitAudioContext)(); const a = chAud, o = a.createOscillator(), g = a.createGain(), t0 = a.currentTime;
       o.type = 'triangle'; o.frequency.value = CHC[i][1]; g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.12 * Mus.vol, t0 + .02); g.gain.exponentialRampToValueAtTime(.001, t0 + .5); o.connect(g); g.connect(a.destination); o.start(t0); o.stop(t0 + .55); } catch (_) {}
   }
-  function openChoir(t) { if (TEST || B || !S.cave || S.cave.used) return; choirOpen = true; springOpen = true; CH = { t, seq: [], i: 0, round: 0, phase: 'ready' }; $('choir').style.display = 'flex'; renderChoir('Five songs, each one longer than the last. Watch the crystals light up, then touch them in the same order. One wrong note and the song ends.'); }
+  // the Crystal Wheel of Fate: 21 slots. A crystal slot adds its points and lets you spin again; a silent slot ends your spinning.
+  // 6 silent slots and 15 crystals (worth 38 in all). Points needed for each blessing: 1, 6, 12, 19, 28.
+  // Roughly: 29% A Gentle Hum, 32% Crystal Warmth, 20% Song of the Shard, 11% Chorus of Light, 5% Starsinger, under 3% Perfect Harmony.
+  const WHEEL = [1, 2, 0, 3, 1, 2, 0, 1, 4, 2, 0, 1, 8, 2, 0, 3, 1, 0, 2, 5, 0], WTH = [1, 6, 12, 19, 28];
+  const wTier = (pts) => WTH.filter(x => pts >= x).length;
+  const WCOL = { 1: '#8ae0ff', 2: '#7dff8f', 3: '#ffe14a', 4: '#ff8a2a', 5: '#e07aff', 8: '#ffffff' };
+  function openChoir(t) { if (TEST || B || !S.cave || S.cave.used) return; choirOpen = true; springOpen = true; CH = { t, pts: 0, spins: 0, phase: 'ready', ang: 0, last: null }; $('choir').style.display = 'flex'; renderChoir('The crystals form a great wheel. Every crystal you land on adds its points and lets you spin again. Land on a silent slot and the wheel stops for good.'); }
   function renderChoir(msg) {
-    const lit = CH && CH.lit;
-    $('choirBox').innerHTML = '<h2 style="color:#9ae8ff;letter-spacing:3px">THE CRYSTAL CHOIR</h2><div class="note" style="margin:0 0 6px">' + msg + '</div>' +
-      '<div style="font-size:15px;margin-bottom:8px">Song <b>' + Math.min(5, CH.round + 1) + '</b> of 5 &middot; ' + (CH.phase === 'show' ? '<b style="color:#ffe9a0">Listen...</b>' : CH.phase === 'input' ? '<b style="color:#7dff8f">Your turn: ' + CH.i + ' / ' + CH.seq.length + '</b>' : '&nbsp;') + '</div>' +
-      '<div style="display:flex;gap:14px;justify-content:center;margin:10px 0">' + CHC.map(([c], i) => '<div class="chx" data-ch="' + i + '" style="width:86px;height:120px;cursor:pointer;clip-path:polygon(50% 0,100% 30%,82% 100%,18% 100%,0 30%);background:' + (lit === i ? '#ffffff' : c) + ';opacity:' + (lit === i ? 1 : .55) + ';box-shadow:0 0 30px ' + c + ';transition:opacity .08s"></div>').join('') + '</div>' +
-      (CH.phase === 'ready' ? '<button class="act hot" id="chGo" style="font-size:16px">Begin the song</button>' : '') + (CH.phase === 'done' ? '<button class="act hot" id="chEnd" style="font-size:16px">Receive your blessing</button>' : '');
+    const tier = wTier(CH.pts), next = WTH[tier], b = BLESS[tier];
+    $('choirBox').innerHTML = '<h2 style="color:#9ae8ff;letter-spacing:3px">THE CRYSTAL WHEEL OF FATE</h2><div class="note" style="margin:0 0 6px">' + msg + '</div>' +
+      '<canvas id="whc" width="320" height="320" style="width:min(300px,72vw);display:block;margin:4px auto"></canvas>' +
+      '<div style="font-size:15px;margin:6px 0">Crystal points: <b style="color:#ffe14a;font-size:20px">' + CH.pts + '</b> &middot; spins ' + CH.spins + '</div>' +
+      '<div style="font-size:13px;margin-bottom:8px">Blessing so far: <b style="color:#9ae8ff">' + b.n + '</b>' + (next ? ' &middot; <span class="dim">' + (next - CH.pts) + ' more for ' + BLESS[tier + 1].n + '</span>' : '') + '</div>' +
+      (CH.phase === 'ready' ? '<button class="act hot" id="chGo" style="font-size:16px">' + (CH.spins ? 'Spin again' : 'Spin the wheel') + '</button>' : '') + (CH.phase === 'done' ? '<button class="act hot" id="chEnd" style="font-size:16px">Receive your blessing</button>' : '');
+    drawWheel();
   }
-  function chShow() {
-    CH.phase = 'show'; CH.i = 0; CH.seq.push(Math.floor(rnd() * 4)); if (CH.seq.length < 3) { CH.seq.push(Math.floor(rnd() * 4)); CH.seq.push(Math.floor(rnd() * 4)); }
-    let k = 0; renderChoir('Listen closely...'); const sp = Math.max(330, 560 - CH.round * 45);
-    const step = () => { if (!choirOpen) return; if (k >= CH.seq.length) { CH.lit = null; CH.phase = 'input'; return renderChoir('Now sing it back: touch the crystals in the same order.'); }
-      CH.lit = CH.seq[k]; chTone(CH.seq[k]); renderChoir('Listen closely...'); setTimeout(() => { CH.lit = null; renderChoir('Listen closely...'); k++; setTimeout(step, 160); }, sp); };
-    setTimeout(step, 600);
+  function drawWheel() {
+    const cv = $('whc'); if (!cv) return; const g = cv.getContext('2d'), R = 150, cx = 160, cy = 160, n = WHEEL.length, sl = Math.PI * 2 / n;
+    g.clearRect(0, 0, 320, 320); g.save(); g.translate(cx, cy); g.rotate(CH.ang);
+    for (let i = 0; i < n; i++) { const v = WHEEL[i], a0 = -Math.PI / 2 + i * sl - sl / 2;
+      g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, R, a0, a0 + sl); g.closePath(); g.fillStyle = v ? (i % 2 ? '#1c3a4a' : '#24485a') : '#0c0c14'; if (CH.last === i && CH.phase !== 'spin') g.fillStyle = v ? '#3a7a5a' : '#4a1a1a'; g.fill(); g.strokeStyle = '#9ae8ff55'; g.lineWidth = 1; g.stroke();
+      g.save(); g.rotate(a0 + sl / 2 + Math.PI / 2); g.textAlign = 'center'; g.font = 'bold 16px sans-serif'; g.fillStyle = v ? WCOL[v] : '#5a5a6a'; g.fillText(v ? '+' + v : '✕', 0, -R + 22);
+      if (v) { g.fillStyle = WCOL[v]; g.beginPath(); g.moveTo(0, -R + 30); g.lineTo(5, -R + 38); g.lineTo(0, -R + 48); g.lineTo(-5, -R + 38); g.closePath(); g.fill(); } g.restore(); }
+    g.restore(); g.beginPath(); g.arc(cx, cy, 24, 0, 7); g.fillStyle = '#9ae8ff'; g.fill(); g.fillStyle = '#0a1418'; g.font = 'bold 13px sans-serif'; g.textAlign = 'center'; g.fillText('FATE', cx, cy + 5);
+    g.beginPath(); g.moveTo(cx - 11, 2); g.lineTo(cx + 11, 2); g.lineTo(cx, 26); g.closePath(); g.fillStyle = '#ffe14a'; g.fill(); g.strokeStyle = '#000'; g.lineWidth = 2; g.stroke();
   }
-  function chPress(i) {
-    if (!CH || CH.phase !== 'input') return; CH.lit = i; chTone(i); const ok = CH.seq[CH.i] === i; CH.i++;
-    setTimeout(() => { if (CH) { CH.lit = null; if (CH.phase === 'input') renderChoir('Now sing it back: touch the crystals in the same order.'); } }, 180);
-    if (!ok) { CH.phase = 'done'; return renderChoir(CH.round ? 'A sour note! The crystals fall quiet... but they heard you sing ' + CH.round + ' song' + (CH.round > 1 ? 's' : '') + ' true.' : 'A sour note! The crystals fall quiet, but they still smile on you.'); }
-    if (CH.i >= CH.seq.length) { CH.round++; if (CH.round >= 5) { CH.phase = 'done'; return renderChoir('PERFECT HARMONY! Every crystal in the chamber blazes with light!'); } CH.phase = 'wait'; renderChoir('Beautiful! The crystals ring with joy. Next song...'); setTimeout(chShow, 900); }
-    else renderChoir('Now sing it back: touch the crystals in the same order.');
+  function chSpin() {
+    if (!CH || CH.phase !== 'ready') return; CH.phase = 'spin'; CH.spins++; const n = WHEEL.length, sl = Math.PI * 2 / n, hit = Math.floor(rnd() * n);
+    // slot i sits at the pointer when the wheel is turned by -i * slot
+    const from = CH.ang, base = -hit * sl + (rnd() - .5) * sl * .6; let to = base; while (to > from - Math.PI * 2 * 3) to -= Math.PI * 2;
+    const t0 = performance.now(), dur = 1700; renderChoir('The wheel spins...');
+    const step = (now) => { if (!choirOpen) return; const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3); CH.ang = from + (to - from) * e; drawWheel(); if (k < 1 && Math.floor(k * 30) !== Math.floor(((now - 16 - t0) / dur) * 30)) chTone(Math.floor(k * 30) % 4);
+      if (k < 1) return requestAnimationFrame(step);
+      CH.ang = to % (Math.PI * 2); CH.last = hit; const v = WHEEL[hit];
+      if (v) { CH.pts += v; chTone(2); CH.phase = 'ready'; renderChoir(v >= 5 ? 'A brilliant crystal! +' + v + ' points. Spin again!' : '+' + v + ' point' + (v > 1 ? 's' : '') + '. The crystals ring. Spin again!'); }
+      else { CH.phase = 'done'; renderChoir(CH.pts ? 'Silence. The wheel slows to a stop. The crystals heard ' + CH.pts + ' points of song.' : 'Silence on your very first spin... but the crystals still smile on you.'); } };
+    requestAnimationFrame(step);
   }
   const BLESS = [
     { n: 'A Gentle Hum', hp: 4, atk: 0, sp: 0, ess: 0, say: 'The crystals hum kindly at you anyway' },
@@ -1584,12 +1600,12 @@
     { n: 'The Starsinger\'s Gift', hp: 12, atk: 2, sp: 1, ess: 0, say: 'You understand things you never knew before' },
     { n: 'PERFECT HARMONY', hp: 15, atk: 3, sp: 2, ess: 2, say: 'The whole chamber sings your name. Legends will be told of this' }];
   function endChoir() {
-    const sc = CH ? Math.min(5, CH.round) : 0, b = BLESS[sc], t = CH && CH.t;
+    const pts = CH ? CH.pts : 0, sc = wTier(pts), b = BLESS[sc], t = CH && CH.t;
     P.bHp += b.hp; P.hp = Math.min(maxHP(), P.hp + b.hp); P.bAtk += b.atk; P.sp += b.sp; if (b.ess) for (const e of EL_ORDER) P.ess[e] = (P.ess[e] || 0) + b.ess;
     if (S.cave) S.cave.used = true; if (t) t.type = 'choirdone'; stats.puzzles++;
     choirOpen = false; springOpen = false; CH = null; $('choir').style.display = 'none'; hudDirty = true; flash = .5;
     const w = toWorld(guy.q, guy.r); burst(w.x, w.y - 16, 40, ['#7ae8ff', '#ffffff', '#e07aff', '#ffe14a'], 70, -40, 20);
-    cheer('bless', 'Blessing: ' + b.n, [b.say, 'Songs sung true: ' + sc + ' of 5', '+' + b.hp + ' max health, for the rest of your run', ...(b.atk ? ['+' + b.atk + ' attack, for good'] : []), ...(b.sp ? ['+' + b.sp + ' skill point' + (b.sp > 1 ? 's' : '')] : []), ...(b.ess ? ['+' + b.ess + ' essence of every element'] : []), 'The crystals dim. When you leave, the door will close forever'], '&#128142;');
+    cheer('bless', 'Blessing: ' + b.n, [b.say, 'Crystal points: ' + pts + ' from ' + (CH ? CH.spins : 0) + ' spin' + (CH && CH.spins === 1 ? '' : 's'), '+' + b.hp + ' max health, for the rest of your run', ...(b.atk ? ['+' + b.atk + ' attack, for good'] : []), ...(b.sp ? ['+' + b.sp + ' skill point' + (b.sp > 1 ? 's' : '')] : []), ...(b.ess ? ['+' + b.ess + ' essence of every element'] : []), 'The crystals dim. When you leave, the door will close forever'], '&#128142;');
   }
   // ---------- enchanter: give the equipped weapon an element (costs essence and gold) ----------
   const ROMAN = ['', 'I', 'II', 'III'];
@@ -6313,7 +6329,7 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
     h += '<div style="text-align:center;margin-top:10px"><button class="act" id="plClose">Done</button></div>';
     $('plateBox').innerHTML = h;
   }
-  if (!TEST) $('choirBox').onclick = (e) => { if (e.target.closest('#chGo')) { CH.round = 0; CH.seq = []; return chShow(); } if (e.target.closest('#chEnd')) return endChoir(); const c = e.target.closest('[data-ch]'); if (c) chPress(+c.dataset.ch); };
+  if (!TEST) $('choirBox').onclick = (e) => { if (e.target.closest('#chGo')) return chSpin(); if (e.target.closest('#chEnd')) return endChoir(); };
   if (!TEST) $('cheerBox').onclick = (e) => { if (e.target.closest('#cheerOk')) closeCheer(); };
   if (!TEST) $('inflBox').onclick = (e) => { if (e.target.closest('#infClose')) return closeInfl(); const b = e.target.closest('[data-inf]'); if (!b || b.classList.contains('off')) return; S.infl = b.dataset.inf || null; toast(S.infl ? 'The land answers: more ' + INFL[S.infl].n.toLowerCase() + ' ahead' : 'You let the world unfold as it will'); renderInfl(); };
   if (!TEST) $('plateBox').onclick = (e) => { if (e.target.closest('#plClose')) return closePlate(); const b = e.target.closest('[data-pl]'); if (!b || b.classList.contains('off')) return; plateGear(b.dataset.pl); renderPlate(); };
