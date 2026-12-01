@@ -10,5 +10,5 @@ Online Hall of Greats uses the `harvestworks` Supabase project: table `hx_runs`,
 3. Commit and push to `main`. Open games notice within ~2.5 minutes and offer "Save & update".
 
 ## Never break saves
-Runs autosave to IndexedDB (`hexworld3` / `kv` / `run`) until the 5th skull. Any new field on `P`, `S` or `stats`
+Runs autosave to IndexedDB (`hexworld3` / `kv` / `run`) until the run ends (3rd skull). Any new field on `P`, `S` or `stats`
 must get a default in `migrate()` so older saves keep loading. Do not rename or remove saved fields.

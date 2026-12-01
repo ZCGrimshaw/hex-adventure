@@ -272,6 +272,7 @@
 </div></div>
 <div id="pz" class="modal"><div class="bx" id="pzBox" style="width:min(560px,96vw);border-color:#c8a0ff"></div></div>
 <div id="boot" style="position:fixed;inset:0;z-index:100000;background:#05040c;display:flex;align-items:center;justify-content:center;color:#9ae8ff;font:600 16px sans-serif;letter-spacing:2px">LOADING...</div>
+<div id="legacy" class="modal"><div class="bx" id="legBox" style="width:min(640px,96vw);max-height:92vh;overflow:auto;border-color:#ffd23a"></div></div>
 <div id="awaken" class="modal"></div>
 <div id="gmenu" class="modal"><div class="bx" id="menuBox" style="width:min(760px,96vw)"></div></div>
 <div id="spellbook" class="modal"><div class="bx" id="bookBox" style="width:min(560px,95vw)"></div></div>
@@ -1067,7 +1068,7 @@
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 121;
+  const BUILD = 122;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -1102,6 +1103,56 @@
   };
 
   const freshStats = () => ({ kills: 0, elites: 0, chests: 0, gold: 0, dealt: 0, taken: 0, spells: 0, items: 0, shrines: 1, fled: 0, far: 0, steps: 0, traps: 0, puzzles: 0, bears: 0, crafted: 0, lookouts: 0, bosses: 0, caves: 0, caveTiles: 0, guardians: 0 });
+  // ---------- Legacy: a little head start after a run ends. Points are kept on this device ----------
+  const LEG_CAP = 15;
+  const legGet = () => { try { return JSON.parse(localStorage.getItem('hx_legacy') || '{}'); } catch (e) { return {}; } };
+  const legPut = (L) => { try { localStorage.setItem('hx_legacy', JSON.stringify(L)); } catch (e) {} };
+  function legacyEarn() {
+    const L = legGet(), pts = Math.floor(S.revealed / 25) + stats.bosses + (S.gems || 0);
+    L.pts = (L.pts || 0) + pts; L.lost = 1;
+    L.heir = Object.values(P.eq).filter(g => g && g.tier >= 2).map(g => Object.assign({}, g)).sort((a, b) => gpower(b) - gpower(a)).slice(0, 4);
+    legPut(L); return pts;
+  }
+  const LEG = [
+    { k: 'kit', n: 'Traveller\'s kit', d: '2 health potions, a torch and 2 berries', c: 2, max: 1, run() { P.bag.push('hpot', 'hpot', 'torch', 'berries', 'berries'); } },
+    { k: 'gold', n: 'Lucky coin purse', d: '50 to 150 gold', c: 2, max: 1, run() { const g = ri(50, 150); P.gold += g; return '+' + g + ' gold'; } },
+    { k: 'hp', n: 'Hardy start', d: '+10 max health for this run', c: 3, max: 1, run() { P.bHp += 10; P.hp = maxHP(); } },
+    { k: 'atk', n: 'Strong arm', d: '+1 attack for this run', c: 3, max: 1, run() { P.bAtk = (P.bAtk || 0) + 1; } },
+    { k: 'chest', n: 'Treasure sense', d: 'Your first chest is sure to hold gear', c: 2, max: 1, run() { S.legChest = 1; } },
+    { k: 'roll', n: 'Roll of fate', d: 'Roll for a piece of gear: usually simple starting gear, with a small chance of something great', c: 3, max: 3, run() { return legRoll(); } },
+  ];
+  function legRoll() {   // 65% simple, 24% good, 9% great, 2% legendary
+    const r = rnd(), d = r < .65 ? 0 : r < .89 ? 45 : r < .98 ? 135 : 225, bonus = r < .65 ? 0 : r < .89 ? 0 : 1, g = makeGear(d, bonus);
+    const em = g.slot === 'ring' ? (!P.eq.ring1 ? 'ring1' : !P.eq.ring2 ? 'ring2' : null) : (!P.eq[g.slot] && !(g.slot === 'shield' && P.eq.weapon && P.eq.weapon.th) ? g.slot : null);
+    if (em) P.eq[em] = g; else S.stash.push(g);
+    return (r >= .98 ? 'LEGENDARY! ' : r >= .89 ? 'Great roll! ' : r >= .65 ? 'Nice! ' : '') + g.name + (em ? ' (equipped)' : ' (in your stash)');
+  }
+  function openLegacy(fresh) {
+    if (TEST) return; const L = legGet(); if (fresh) { S.bless = L.lost ? 1 : 0; L.lost = 0; legPut(L); }
+    const heir = (L.heir || []).filter(Boolean);
+    if (!(L.pts > 0) && !S.bless) return;
+    const spent = { n: 0, got: {} }, log = [];
+    const draw = () => {
+      const L2 = legGet(), left = Math.min(LEG_CAP - spent.n, L2.pts || 0);
+      let h = '<h2 style="color:#ffd23a;letter-spacing:3px">BEFORE YOU SET OUT</h2>' + (S.bless ? '<div class="say" style="background:#0a1418;border:1px solid #3a5a4a;border-radius:5px;padding:8px;margin-bottom:8px"><b style="color:#9ae8ff">Ancestor\'s Blessing:</b> the spirits of your last journey walk with you. +15% XP for your first 50 tiles. Free.</div>' : '');
+      h += '<div style="margin:4px 0 10px">Legacy points: <b style="color:#ffe14a;font-size:18px">' + (L2.pts || 0) + '</b> <span class="dim">&middot; you can spend up to ' + LEG_CAP + ' per run (' + Math.max(0, LEG_CAP - spent.n) + ' left)</span></div>';
+      h += '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px">' + LEG.map(o => { const n = spent.got[o.k] || 0, can = n < o.max && o.c <= left;
+        return '<button class="act ' + (can ? '' : 'off poor') + '" data-lg="' + o.k + '" style="text-align:left;min-height:74px"><b>' + o.n + '</b> &middot; ' + o.c + ' pt' + (o.max > 1 ? ' (' + n + '/' + o.max + ')' : n ? ' (bought)' : '') + '<small style="display:block">' + o.d + '</small></button>'; }).join('');
+      for (let i = 0; i < heir.length; i++) { const g = heir[i], c = 4 + g.tier, can = !spent.got.heir && c <= left;
+        h += '<button class="act ' + (can ? '' : 'off poor') + '" data-hr="' + i + '" style="text-align:left;min-height:74px"><b>Heirloom: ' + g.name + '</b> &middot; ' + c + ' pts<small style="display:block">Carry it into this run, worn down 2 tiers' + (spent.got.heir ? ' (one heirloom per run)' : '') + '</small></button>'; }
+      h += '</div>' + (log.length ? '<div style="margin-top:10px;font-size:13px;color:#ffe9a0">' + log.join('<br>') + '</div>' : '') + '<div style="text-align:center;margin-top:12px"><button class="act hot" data-lgx="1">Set out!</button></div>';
+      $('legBox').innerHTML = h;
+    };
+    $('legBox').onclick = (e) => {
+      if (e.target.closest('[data-lgx]')) { $('legacy').style.display = 'none'; springOpen = false; hudDirty = true; saveSoon && saveSoon(); return; }
+      const L2 = legGet(), left = Math.min(LEG_CAP - spent.n, L2.pts || 0), b = e.target.closest('[data-lg]'), hb = e.target.closest('[data-hr]');
+      if (b) { const o = LEG.find(x => x.k === b.dataset.lg), n = spent.got[o.k] || 0; if (n >= o.max || o.c > left) return; L2.pts -= o.c; legPut(L2); spent.n += o.c; spent.got[o.k] = n + 1; const r = o.run(); log.push(o.n + (r ? ': ' + r : '')); draw(); }
+      if (hb) { const g = heir[+hb.dataset.hr], c = 4 + g.tier; if (spent.got.heir || c > left) return; L2.pts -= c; legPut(L2); spent.n += c; spent.got.heir = 1;
+        const it = Object.assign({}, g, { tier: Math.max(1, g.tier - 2) }); for (const k of ['atk', 'def', 'hp', 'mp', 'crit', 'flee']) if (it[k]) it[k] = Math.max(1, Math.round(it[k] * .55)); it.up = 0; it.el = null; it.obs = 0; it.asc = 0; it.col = TCOL[it.tier - 1];
+        const sl = it.slot === 'ring' ? (!P.eq.ring1 ? 'ring1' : 'ring2') : it.slot; if (!P.eq[sl]) { P.eq[sl] = it; if (sl === 'weapon' && it.th) P.eq.shield = null; } else S.stash.push(it); log.push('Heirloom: ' + it.name + ' returns to you'); draw(); }
+    };
+    draw(); $('legacy').style.display = 'flex'; springOpen = true;
+  }
   function newGame(noOnline) {
     tiles = new Map(); mons = new Map(); particles = []; B = null; pet = null; bagSel = null;
     P = { ess: { fire: 0, ice: 0, storm: 0, earth: 0 }, ammo: { arrow: 0, farrow: 0, iarrow: 0, parrow: 0 }, brick: 0, sbrick: 0, tt: 0, hp: 30, mp: 8, xp: 0, lvl: 1, gold: 0, bagCap: 6, sp: 0, sk: {}, lock: {}, awk: 0, loadout: [], bHp: 0, bAtk: 0, bag: [], spells: {}, spts: 0, book: false, bookDue: false, seen: {}, known: {},
@@ -1382,7 +1433,7 @@
     inn:       { n: 'Inn', roof: ['#2a1206', '#5a2a0e', '#9a4a16', '#d0782a', '#f8b060'], acc: ['#3a1a04', '#8a4a0a', '#ff9a2a', '#ffd88a', '#ffffff'], big: 1, tip: 'Inn: rest to full health and magic' },
     fence:     { n: 'Fence', roof: ['#100e14', '#201c28', '#34303e', '#4c4858', '#706a80'], acc: ['#1a0a24', '#3a1450', '#6a2a8a', '#a060c0', '#e0b0ff'], tip: 'Fence: pays more for your loot, sells odd things' },
   };
-  const TOWN_EXTRA = ['alchemist', 'stable', 'fletcher', 'jeweler', 'inn', 'fence'];
+  const TOWN_EXTRA = ['alchemist', 'stable', 'fletcher', 'jeweler', 'fence'];
   const SHOPK = { throne: 1, fortune: 1, merchant: 1, store: 1, spellshop: 1, alchemist: 1, stable: 1, fletcher: 1, jeweler: 1, inn: 1, fence: 1, enchanter: 1 };
   const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const townName = () => pick(['Ashford', 'Brightwater', 'Copperhill', 'Duskmere', 'Emberfall', 'Fernwick', 'Glimmerdale', 'Hollowbrook', 'Ironvale', 'Juniper Cross', 'Kettlebridge', 'Larkspur', 'Mossgate', 'Northwind', 'Oakhaven', 'Pebblebrook', 'Quillstone', 'Ravenmoor', 'Starfall', 'Thornbury', 'Umberlee', 'Violet Rest', 'Willowmere', 'Yarrowdell']);
@@ -1824,6 +1875,7 @@
     UNLOCKS.forEach((u, i) => { if (S.gems >= u[1] && !S.unl[u[0]]) { S.unl[u[0]] = 1; cheer('enl', 'Enlightenment level ' + (i + 1) + ': ' + u[2].toLowerCase().replace(/\b\w/g, c => c.toUpperCase()), [u[3], 'You have found ' + u[1] + ' space gems, and the universe noticed', i + 1 < UNLOCKS.length ? 'For a space gem, a fortune teller in any town will tell you what your next level of enlightenment brings' : 'You have reached the highest enlightenment there is. Truly, you see the hexes as they are'], '&#128302;'); } });
   }
   function gainXp(n) {
+    if (S.bless && S.revealed < 50) n = Math.ceil(n * 1.15);
     P.xp += n; let gained = 0;
     while (P.xp >= xpNeed(P.lvl)) { P.xp -= xpNeed(P.lvl); P.lvl++; P.sp++; P.hp = maxHP(); P.mp = maxMP(); gained++; }
     if (gained) levelBanner(gained);
@@ -1910,7 +1962,7 @@
   }
   function openChest(t) {
     const ripe = t.ripe ? 1 : 0, rot = t.rot ? 1 : 0; t.ripe = 0; t.rot = 0;
-    t.type = 'opened'; stats.chests++;
+    t.type = 'opened'; stats.chests++; if (S.legChest) { S.legChest = 0; t.loot.push(makeGear(curD(), 1)); }
     const d = curD(), g = Math.max(1, Math.round((ri(4, 10) + Math.floor(d / 6)) * (ripe ? 1.5 : rot ? .5 : 1))); P.gold += gm(g); stats.gold += g;
     t.loot.push(randItem(d)); if (!rot && rnd() < 0.5) t.loot.push(randItem(d)); if (ripe) t.loot.push(randItem(d)); if (!rot && rnd() < 0.32 + .1 * sk('luck') + (ripe ? .2 : 0)) t.loot.push(makeGear(d));
       if (!rot && d >= 69 && rnd() < (ripe ? .08 : .03)) dropSetRecipe(t);
@@ -2935,11 +2987,11 @@
   function gameOver(status) {
     const ab = status === 'abandoned';   // ended from the pause menu: not recorded anywhere
     if (!ab && S.state === 'play' && !TEST && pname.length < 2) { askName(() => gameOver(status)); return; }
-    S.state = 'over'; deleteSave();
+    S.state = 'over'; deleteSave(); const legEarned = ab ? 0 : legacyEarn();
     const run = ab ? null : saveRun();
     const isBest = !ab && S.revealed > best; if (isBest) { best = S.revealed; try { localStorage.setItem('hexworld_g3_best', String(best)); } catch (e) {} }
     const secs = Math.floor((Date.now() - S.t0) / 1000);
-    const rows = [['Space gems', S.gems], ['Tiles revealed', S.revealed + (isBest ? ' (new best!)' : '')], ['Best ever', best], ['Bosses slain', stats.bosses], ['Caves explored', stats.caves + ' (' + stats.caveTiles + ' cave tiles)'], ['Cave guardians slain', stats.guardians], ['Monsters slain', stats.kills], ['Elites slain', stats.elites], ['Level reached', P.lvl], ['Skill ranks learned', Object.values(P.sk).reduce((a, b) => a + b, 0)],
+    const rows = [...(legEarned ? [['Legacy points earned', '+' + legEarned + ' (spend them before your next run)']] : []), ['Space gems', S.gems], ['Tiles revealed', S.revealed + (isBest ? ' (new best!)' : '')], ['Best ever', best], ['Bosses slain', stats.bosses], ['Caves explored', stats.caves + ' (' + stats.caveTiles + ' cave tiles)'], ['Cave guardians slain', stats.guardians], ['Monsters slain', stats.kills], ['Elites slain', stats.elites], ['Level reached', P.lvl], ['Skill ranks learned', Object.values(P.sk).reduce((a, b) => a + b, 0)],
       ['Puzzles solved', stats.puzzles], ['Items crafted', stats.crafted], ['Animals befriended', stats.bears], ['Cliff lookouts', stats.lookouts], ['Gold collected', stats.gold], ['Chests opened', stats.chests],
       ['Checkpoints found', stats.shrines], ['Steps walked', stats.steps], ['Farthest from start', stats.far + ' tiles'], ['Damage dealt', stats.dealt], ['Damage taken', stats.taken], ['Spells cast', stats.spells],
       ['Items used', stats.items], ['Traps sprung', stats.traps], ['Battles fled', stats.fled], ['Time', Math.floor(secs / 60) + 'm ' + (secs % 60) + 's']];
@@ -2968,7 +3020,7 @@
     if (ab) { $('over').style.display = 'flex'; $('again').onclick = () => newGame(); return; }
     $('hgSubmit').onclick = submit; $('hgName').onkeydown = (e) => { if (e.key === 'Enter') submit(); };
     if (pname.length >= 2) submit(); else loadBoard($('hgBoard'));
-    $('over').style.display = 'flex'; $('again').onclick = () => newGame();
+    $('over').style.display = 'flex'; $('again').onclick = () => { newGame(); openLegacy(true); };
   }
 
   // =====================================================
