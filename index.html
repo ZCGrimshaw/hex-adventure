@@ -1068,7 +1068,7 @@
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 123;
+  const BUILD = 124;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -1108,12 +1108,15 @@
   const legGet = () => { try { return JSON.parse(localStorage.getItem('hx_legacy') || '{}'); } catch (e) { return {}; } };
   const legPut = (L) => { try { localStorage.setItem('hx_legacy', JSON.stringify(L)); } catch (e) {} };
   function legacyEarn() {
-    const L = legGet(), pts = Math.floor(S.revealed / 25) + stats.bosses + (S.gems || 0);
+    const L = legGet(), pts = 3 + Math.floor(S.revealed / 25) + stats.bosses + (S.gems || 0);   // every finished run earns at least 3
     L.pts = (L.pts || 0) + pts; L.lost = 1;
     L.heir = Object.values(P.eq).filter(g => g && g.tier >= 2).map(g => Object.assign({}, g)).sort((a, b) => gpower(b) - gpower(a)).slice(0, 4);
     legPut(L); return pts;
   }
   const LEG = [
+    { k: 'snack', n: 'Snack pouch', d: '3 berries and a flask of water', c: 1, max: 1, run() { P.bag.push('berries', 'berries', 'berries', 'water'); } },
+    { k: 'pot', n: 'One health potion', d: 'A little insurance for the road', c: 1, max: 1, run() { P.bag.push('hpot'); } },
+    { k: 'lore', n: 'Lore scroll', d: 'Learn one secret of the world you have not uncovered yet. Read it any time under Menu, Lore', c: 1, max: 3, run() { return loreUnlock(); } },
     { k: 'kit', n: 'Traveller\'s kit', d: '2 health potions, a torch and 2 berries', c: 2, max: 1, run() { P.bag.push('hpot', 'hpot', 'torch', 'berries', 'berries'); } },
     { k: 'gold', n: 'Lucky coin purse', d: '50 to 150 gold', c: 2, max: 1, run() { const g = ri(50, 150); P.gold += g; return '+' + g + ' gold'; } },
     { k: 'hp', n: 'Hardy start', d: '+10 max health for this run', c: 3, max: 1, run() { P.bHp += 10; P.hp = maxHP(); } },
@@ -1857,10 +1860,32 @@
     castle: () => ['A castle!', ['Step onto it and walk to the throne room', 'The ruler of this land has royal quests for brave adventurers', 'Finish a quest and return to any castle throne for a royal reward'], '&#127984;'],
     town: () => ['A town!', ['Step onto it to go inside: no monster will follow you there', 'Shops, a blacksmith, an enchanter and a fortune teller (who only works for space gems)', 'Inside, the streets reveal themselves one hex at a time as you walk'], '&#127968;'],
     merchant: () => ['A travelling merchant', ['Step onto the tent to trade', 'Buy supplies and gear, sell what you do not need, and spend spell points'], '&#9978;'],
-    shrine: () => ['A shrine', ['Walk onto it to save your checkpoint: fall in battle and you return here', 'Store items in your stash, rest, and choose your spells', 'Monsters cannot attack you while you stand on it'], '&#9961;'],
-    lair: () => ['A boss lair', ['A mighty boss is sealed inside, and a mist will soon close in around this part of the world', 'Hover the lair to see how to break the seal: defeat its wardens at the sigil stones, light its braziers, or bring an offering', 'Once the seal breaks, step on the lair to fight. There is no running from a boss', 'Win and the mist lifts, with gems, gear and skill points as your reward'], '&#128128;'],
+    shrine: () => ['A shrine', ['Your checkpoint: fall in battle and you wake up here. Your stash, rest and spells are here too, and monsters cannot touch you'], '&#9961;'],
+    shrineX: () => ['A shrine', ['Walk onto it to save your checkpoint: fall in battle and you return here', 'Store items in your stash, rest, and choose your spells', 'Monsters cannot attack you while you stand on it'], '&#9961;'],
+    lair: () => ['A boss lair', ['A mighty boss is sealed inside. Defeat its wardens to break the seal, before the mist closes in'], '&#9760;'],
+    lairX: () => ['A boss lair', ['A mighty boss is sealed inside, and a mist will soon close in around this part of the world', 'Hover the lair to see how to break the seal: defeat its wardens at the sigil stones, light its braziers, or bring an offering', 'Once the seal breaks, step on the lair to fight. There is no running from a boss', 'Win and the mist lifts, with gems, gear and skill points as your reward'], '&#128128;'],
   };
+  // what the player is told the first time: need-to-know gets a short note; discoveries and mysteries only a teaser.
+  // The full explanations live on as Lore, unlocked with Legacy points.
+  const TEASE = {
+    castle: 'Banners fly above its walls. Someone important lives here', town: 'Lights and voices. Safe walls, and things for sale', merchant: 'A colourful tent, far from any town',
+    vault: 'An old locked door. What is behind it?', cdoor: 'A door of crystal. Something behind it is singing', mystery: 'Nobody knows what this hex holds', bear: 'A hungry animal watches you. It does not look angry, just hungry',
+    burning: 'Fire! Someone is trapped inside', cave: 'A dark cave. Far too dark to walk into', nest: 'Something is hatching in there, again and again',
+    runedoor: 'Strange runes are carved into this door', pgate: 'A heavy gate, and a stone plate in the ground nearby', scales: 'Old brass scales, with a weight on one pan', altar: 'Three cold braziers on an ancient altar', mirrors: 'Dark mirrors, and an unlit lantern',
+    dnest: 'An enormous nest. Something big lives here', bogstart: 'A sickly green bog stretches away from here', wastestart: 'A frozen waste stretches away from here', lava: 'The air shimmers with heat', obelisk: 'A black obelisk hums with a cold power',
+    chasm: 'A deep chasm splits this hex', wall: 'A solid rock wall. It sounds hollow', boulder: 'A huge boulder blocks the way', lake: 'A deep, cold lake', ice: 'Something is frozen inside this ice', rune: 'A stone glowing with old runes',
+  };
+  const LORE_KEYS = Object.keys(TEASE);
+  const loreGet = () => { try { return JSON.parse(localStorage.getItem('hx_lore') || '{}'); } catch (e) { return {}; } };
+  function loreUnlock() { const L = loreGet(), left = LORE_KEYS.filter(k => !L[k] && FIELD[k]); if (!left.length) return 'You already know every secret'; const k = pick(left); L[k] = 1; try { localStorage.setItem('hx_lore', JSON.stringify(L)); } catch (e) {} return 'you learned about: ' + FIELD[k]()[0]; }
+  function loreHTML() {
+    const L = loreGet(), n = LORE_KEYS.filter(k => L[k]).length;
+    return '<div class="note" style="margin:0 0 8px">Secrets of the world: ' + n + ' of ' + LORE_KEYS.length + ' known. Unlock more with Lore scrolls before you set out.</div>' + LORE_KEYS.map(k => { const f = FIELD[k] && FIELD[k](); if (!f) return '';
+      return L[k] ? '<div class="rec" style="text-align:left;display:block"><b style="color:#ffe9a0">' + f[0] + '</b><ul style="margin:4px 0 0 18px;padding:0">' + f[1].map(x => '<li>' + x + '</li>').join('') + '</ul></div>'
+        : '<div class="rec" style="text-align:left;display:block;opacity:.75"><b>???</b> <span class="dim">' + (NOTES[k] ? TEASE[k] : 'Not yet seen') + '</span></div>'; }).join('');
+  }
   function fieldNote(type, t) {
+    if (TEASE[type]) { if (NOTES[type]) return; NOTES[type] = 1; try { localStorage.setItem('hx_notes', JSON.stringify(NOTES)); } catch (_) {} if (loreGet()[type] && FIELD[type]) { const [ti, l, i] = FIELD[type](); fieldTip(ti, l, i); } else toast('<i>' + TEASE[type] + '...</i>'); return; }
     if (NOTES[type] || !FIELD[type]) return; noteAt = t ? { q: t.q, r: t.r } : null; NOTES[type] = 1; try { localStorage.setItem('hx_notes', JSON.stringify(NOTES)); } catch (_) {}
     const [ti, l, i] = FIELD[type](); fieldTip(ti, l, i);
   }
@@ -4680,7 +4705,7 @@
     if (S.state === 'play' && !busy && !warpMode && hcell) { const c = hcell, k = key(c.q, c.r); if (tiles.has(k)) hoverT = tiles.get(k); else if (isCand(c.q, c.r)) hoverC = c; }
     canvas.style.cursor = aim ? 'crosshair' : hoverT || hoverC ? 'pointer' : 'default';
     if (hoverT) {
-      const m = monAt(hoverT.q, hoverT.r); let s = TIPS[hoverT.type] || '';
+      const m = monAt(hoverT.q, hoverT.r); let s = (TEASE[hoverT.type] && !loreGet()[hoverT.type] ? TEASE[hoverT.type] : TIPS[hoverT.type]) || '';
       if (hoverT.type === 'burning') s += ' · ' + Math.max(0, Math.ceil(hoverT.burnUntil - gt)) + 's left';
       if (hoverT.type === 'lair' && S.boss) s = S.boss.m.name + ' · ' + gateText();
       if (hoverT.type === 'brazier') s += hoverT.lit ? ' (lit)' : '';
@@ -5989,7 +6014,7 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
   }
   function renderMenu() {
     if (TEST || !menuOpen) return;
-    const tabs = [['pause', 'Menu'], ['guide', 'How to play'], ['music', 'Music'], ['log', 'Log'], ['quest', 'Quest'], ['export', 'Export game info']];
+    const tabs = [['pause', 'Menu'], ['guide', 'How to play'], ['lore', 'Lore'], ['music', 'Music'], ['log', 'Log'], ['quest', 'Quest'], ['export', 'Export game info']];
     let h = '<h2>MENU</h2><div class="note" style="text-align:center;margin:-6px 0 8px">The game is paused while this is open</div><div style="display:flex;gap:6px;justify-content:center;margin-bottom:8px">' + tabs.map(([k, l]) => '<button class="act' + (menuTab === k ? ' hot' : '') + '" data-mt="' + k + '">' + l + '</button>').join('') + '</div>';
     if (menuTab === 'quest') {
       const q = S.quest;
@@ -6002,6 +6027,7 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
       h += '<div class="note" style="margin:0 0 8px;text-align:left">Everything the game has told you this run, newest first. Steps is how far you had walked at the time.</div><div style="text-align:left;font-size:13px;max-height:52vh;overflow-y:auto;border:1px solid #2b3d31;border-radius:6px;background:#06100a">' +
         (L.length ? L.map(e => '<div style="display:flex;gap:10px;padding:5px 8px;border-bottom:1px solid #1c2a21"><span style="flex:none;width:76px;color:#8fa898;font-size:11px;padding-top:1px">step ' + e.s + '</span><span style="flex:1">' + esc(e.m) + '</span></div>').join('') : '<div style="padding:10px;color:#8fa898">Nothing yet. Messages will collect here as you play.</div>') + '</div>';
     } else if (menuTab === 'guide') h += '<div style="text-align:left;font-size:14px">' + guideHTML() + '</div>';
+    else if (menuTab === 'lore') h += '<div style="text-align:left;font-size:14px;max-height:60vh;overflow-y:auto">' + loreHTML() + '</div>';
     else if (menuTab === 'pause') {
       h += '<div style="display:flex;flex-direction:column;gap:8px;align-items:center;margin:6px 0 4px">' +
         '<button class="act hot" id="mnClose2" style="min-width:260px">Resume<small>or press Esc</small></button>' +
