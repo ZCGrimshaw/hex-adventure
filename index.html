@@ -615,6 +615,7 @@
     { id: 'flee', br: 2, name: 'Fleet Foot', max: 3, cost: [1, 2, 3], d: (r) => '+' + 10 * r + '% chance to run from battle' },
     { id: 'trap', br: 2, name: 'Trap Sense', max: 2, cost: [1, 2], d: (r) => r >= 2 ? 'traps cannot hurt you' : 'traps do half damage' },
     { id: 'artisan', br: 2, name: 'Artisan', max: 3, cost: [2, 3, 4], d: (r) => ['', 'craft pickaxes', 'also craft rafts, crystal keys and crystal bombs', 'also craft pack upgrades'][Math.min(r, 3)] },
+    { id: 'prospect', br: 2, name: 'Prospector', max: 2, cost: [2, 3], d: (r) => ['iron ore and crystal never grow back once mined out', 'mined-out iron ore and crystal slowly grow back', 'mined-out iron ore and crystal grow back twice as fast'][Math.min(r, 2)] },
     { id: 'gems', br: 2, name: 'Gem Hunter', max: 1, cost: [4], d: (r) => 'more space gem veins in caves, +1 gem from every guardian and boss' },
   ];
   const BRANCH = [['WARRIOR', '#ff8a6a'], ['MAGE', '#b89aff'], ['EXPLORER', '#7dff8f']];
@@ -1068,7 +1069,7 @@
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 128;
+  const BUILD = 129;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -2169,9 +2170,9 @@
     if (t.type === 'bush') { const f = () => { if (--t.units <= 0) { t.type = 'grass'; regrow('bush', 60); } }; gather('Pick berries', t.units + ' left', 'berries', f); eat('Eat berries here', 'berries', f); }
     if (t.type === 'stone') gather('Break stone', t.units + ' left', 'stone', () => { if (--t.units <= 0) t.type = 'grass'; });
     if (t.type === 'vines') gather('Cut vines', t.units + ' left', 'vine', () => { if (--t.units <= 0) { t.type = 'grass'; t.stump = true; regrow('vines', 90); } });
-    if (t.type === 'ore') gather('Mine iron ore', t.units + ' left', 'iron', () => { if (--t.units <= 0) { t.type = 'rubble'; regrow('ore', 120); } });
+    if (t.type === 'ore') gather('Mine iron ore', t.units + ' left', 'iron', () => { if (--t.units <= 0) { t.type = 'rubble'; if (sk('prospect')) regrow('ore', sk('prospect') >= 2 ? 160 : 320); } });
     if (t.type === 'flint') gather('Take flint', t.units + ' left', 'flint', () => { if (--t.units <= 0) { t.type = 'rubble'; regrow('flint', 100); } });
-    if (t.type === 'crystal') gather('Take crystal', t.units + ' left', 'crystal', () => { if (--t.units <= 0) { t.type = 'rubble'; regrow('crystal', 150); } });
+    if (t.type === 'crystal') gather('Take crystal', t.units + ' left', 'crystal', () => { if (--t.units <= 0) { t.type = 'rubble'; if (sk('prospect')) regrow('crystal', sk('prospect') >= 2 ? 200 : 400); } });
     if (t.type === 'river') {
       if (t.fish > 0) { const f = () => { t.fish--; t.fishAt = gt + 60; }; gather('Catch fish', t.fish + ' left', 'fish', f); eat('Catch and eat a fish', 'fish', f); }
       water();
