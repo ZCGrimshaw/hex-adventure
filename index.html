@@ -1068,7 +1068,7 @@
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 126;
+  const BUILD = 127;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -4959,7 +4959,10 @@
     inspList = list && list.length ? list : [g]; inspIdx = Math.max(0, inspList.indexOf(g));
     const ct = curTile(), inTile = ct && ct.loot.indexOf(g) >= 0, inBag = P.bag.indexOf(g) >= 0, canEq = (inTile || inBag) && !B && S.state === 'play' && !guy.mv;
     const old = P.eq[slotFor(g)], sl = SLOTS.find(x => x[0] === slotFor(g))[1];
-    const pips = (it) => { const cap = Math.max(upCap(), it.up || 0), u = it.up || 0; let s = ''; for (let i = 0; i < cap; i++) s += '<i class="pip' + (i < u ? ' on' : '') + '"></i>'; return '<div class="dim" style="font-size:10px;letter-spacing:1px;margin-top:4px">REFORGE SLOTS</div><div class="pips" title="Each gold diamond is a reforge already done; empty ones can still be reforged at a smith">' + s + '</div>'; };
+    const pips = (it) => '';
+    // blacksmith reforges: a stack of bars beside the icon that fills from the bottom
+    const rbars = (it) => { const cap = Math.max(upCap(), it.up || 0), u = it.up || 0; let b = ''; for (let i = 0; i < cap; i++) b += '<i style="display:block;width:12px;height:12px;border-radius:3px;border:2px solid ' + (i < u ? '#ffd23a;background:linear-gradient(#ffe98a,#e0a020);box-shadow:0 0 6px #ffd23a88' : '#4f6d5a;background:#0a110d') + '"></i>';
+      return '<div title="Blacksmith reforges: ' + u + ' of ' + cap + '. Each filled bar is +1 from a blacksmith" style="display:flex;flex-direction:column-reverse;gap:3px;justify-content:center">' + b + '</div>'; };
     const extra = (it) => { const cap = Math.max(upCap(), 0), sl = slotFor(it); if (sl === 'ring1' || sl === 'ring2' || it.slot === 'ring') return '';
       const wpn = sl === 'weapon', n = wpn ? it.sharp || 0 : it.plate || 0; let s2 = ''; for (let i = 0; i < Math.max(cap, n); i++) s2 += '<i class="pip' + (i < n ? ' on' : '') + '"></i>';
       // what this piece would be with every slot filled
@@ -4969,7 +4972,7 @@
       return '<div class="dim" style="font-size:10px;letter-spacing:1px;margin-top:4px">' + (wpn ? 'SHARPENED WITH STONE' : 'PLATED WITH IRON') + '</div><div class="pips" title="Each gold diamond is one ' + (wpn ? 'stone used to sharpen it' : 'iron used to plate it') + '">' + s2 + '</div>' +
         '<div style="font-size:11px;margin-top:3px;color:' + (full ? '#ffd23a' : '#9fd8ff') + '">' + (full ? 'Fully upgraded' : 'Maxed out: ' + ms) + '</div>'; };
     const card = (it, title) => '<div class="gc' + (it ? '' : ' none') + '"><div class="gt">' + title + '</div>' +
-      (it ? '<div class="gi" style="border-color:' + it.col + ';box-shadow:0 0 12px ' + it.col + '66"><img src="' + gearIconURL(it) + '"></div><div class="gn" style="color:' + it.col + '">' + it.name + '</div><div class="dim" style="font-size:12px">' + (it.tier != null && typeof TIERN !== 'undefined' && TIERN[it.tier] ? TIERN[it.tier] + ' ' : '') + (SLOTS.find(x => x[0] === slotFor(it)) || ['', ''])[1] + '</div>' + pips(it) + extra(it) + '<div class="gd">' + gearDesc(it) + '</div>'
+      (it ? '<div style="display:flex;gap:8px;align-items:center;justify-content:center"><div style="width:12px"></div><div class="gi" style="border-color:' + it.col + ';box-shadow:0 0 12px ' + it.col + '66;margin:0"><img src="' + gearIconURL(it) + '"></div>' + rbars(it) + '</div><div class="gn" style="color:' + it.col + '">' + it.name + '</div><div class="dim" style="font-size:12px">' + (it.tier != null && typeof TIERN !== 'undefined' && TIERN[it.tier] ? TIERN[it.tier] + ' ' : '') + (SLOTS.find(x => x[0] === slotFor(it)) || ['', ''])[1] + '</div>' + pips(it) + extra(it) + '<div class="gd">' + gearDesc(it) + '</div>'
         : '<div class="dim" style="height:150px;display:flex;align-items:center;justify-content:center">Nothing equipped</div>') + '</div>';
     let rows = '';
     for (const [k, lab] of STATS) {
