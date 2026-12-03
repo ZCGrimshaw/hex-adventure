@@ -1068,7 +1068,7 @@
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 127;
+  const BUILD = 128;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -1460,15 +1460,16 @@
     }
   }
   function restockTown(c) { for (const t of tiles.values()) if (TOWNB[t.type] && t.type !== 'smith') t.stock = roomStock(t.type, c.d + Math.max(0, S.revealed - c.d) * .6); c.stockAt = S.revealed; }
-  function townReveal(q, r) {
+  function townReveal(q, r, quiet) {
     const c = S.cave, k = key(q, r), type = c.plan && c.plan[k]; if (!type || tiles.has(k)) return null;
     const t = { q, r, type, born: gt, phase: 0, loot: [], town: true };
-    if (type === 'road' && rnd() < .4) t.lamp = 1;
+    if (type === 'road' && rnd() < (c.lampP || .4)) t.lamp = 1;
     if (TOWNB[type] && type !== 'smith') t.stock = roomStock(type, c.d + Math.max(0, S.revealed - c.d) * .6);
     if (type === 'chest') { t.safe = true; t.rich = true; t.vault = true; }
     if (type === 'crystal') t.units = 2;
     if (c.room) t.room = c.room;
     tiles.set(k, t); lockDirty = true;
+    if (quiet) return t;
     const w = toWorld(q, r); burst(w.x, w.y, 10, ['#ffe9a0', '#ffffff', '#c4b294'], 40, -20);
     if (c.room === 'vault' && TOWNB[type]) toast('A ghostly shopkeeper looks up from the counter: "A customer! After all these centuries! Everything is 30% off!"');
     else if (type === 'throne') toast('The throne room! ' + (S.quest ? 'The ruler is waiting to hear of your quest.' : 'The ruler of this land looks up, hopeful. Step closer.'));
@@ -1477,12 +1478,19 @@
     hudDirty = true; saveSoon(); return t;
   }
   // every town gets its own streets: a few winding roads from the gate, with buildings set off them a street apart
-  function townLayout(bs) {
+  const TOWN_STYLES = ['winding', 'plaza', 'avenue', 'village', 'crossroads'];
+  function townLayout(bs, style) {
+    style = style || pick(TOWN_STYLES);
     for (let tries = 0; tries < 40; tries++) {
-      const plan = {}, road = new Set([key(0, 0)]), RMAX = 5;
-      const walk = (q, r, n) => { let d = ri(0, 5); for (let i = 0; i < n; i++) { if (rnd() < .35) d = (d + (rnd() < .5 ? 1 : 5)) % 6; const nq = q + DIRS[d][0], nr = r + DIRS[d][1]; if (hd(nq, nr) > RMAX) { d = (d + 3) % 6; continue; } q = nq; r = nr; road.add(key(q, r)); } };
-      const walkers = ri(3, 5); for (let i = 0; i < walkers; i++) walk(0, 0, ri(3, 6));
-      for (let i = 0; i < 2; i++) { const st = pick([...road]).split(',').map(Number); walk(st[0], st[1], ri(2, 4)); }   // side streets
+      const plan = {}, road = new Set([key(0, 0)]), RMAX = style === 'village' ? 4 : 5;
+      const walk = (q, r, n, turn, d0) => { let d = d0 == null ? ri(0, 5) : d0; for (let i = 0; i < n; i++) { if (rnd() < (turn == null ? .35 : turn)) d = (d + (rnd() < .5 ? 1 : 5)) % 6; const nq = q + DIRS[d][0], nr = r + DIRS[d][1]; if (hd(nq, nr) > RMAX) { d = (d + 3) % 6; continue; } q = nq; r = nr; road.add(key(q, r)); } };
+      const fromRoad = (n, len, turn) => { for (let i = 0; i < n; i++) { const st = pick([...road]).split(',').map(Number); walk(st[0], st[1], len(), turn); } };
+      if (style === 'plaza') { const d0 = ri(0, 5), c0 = [DIRS[d0][0] * 2, DIRS[d0][1] * 2]; walk(0, 0, 2, 0, d0); for (const [a, b] of DIRS) road.add(key(c0[0] + a, c0[1] + b)); road.add(key(c0[0], c0[1]));   // an open square two streets in
+        fromRoad(3, () => ri(2, 3), .2); }
+      else if (style === 'avenue') { const d0 = ri(0, 5); walk(0, 0, ri(6, 8), 0, d0); fromRoad(4, () => ri(2, 3), .15); }   // one long main street with alleys
+      else if (style === 'village') { const nw = ri(5, 7); for (let i = 0; i < nw; i++) walk(0, 0, ri(2, 3), .5); fromRoad(2, () => 2, .5); }   // short lanes, close together
+      else if (style === 'crossroads') { const d0 = ri(0, 5), mid = ri(2, 3); walk(0, 0, mid + ri(2, 3), 0, d0); const m = [DIRS[d0][0] * mid, DIRS[d0][1] * mid], d1 = (d0 + pick([1, 2])) % 6; walk(m[0], m[1], ri(3, 4), 0, d1); walk(m[0], m[1], ri(3, 4), 0, (d1 + 3) % 6); fromRoad(1, () => 2, .3); }
+      else { const walkers = ri(3, 5); for (let i = 0; i < walkers; i++) walk(0, 0, ri(3, 6)); fromRoad(2, () => ri(2, 4)); }   // winding streets
       const isB = (k) => plan[k] && plan[k] !== 'road', nb = (q, r) => DIRS.map(([a, b]) => key(q + a, r + b));
       const spots = () => { const out = []; for (let q = -RMAX - 1; q <= RMAX + 1; q++) for (let r = -RMAX - 1; r <= RMAX + 1; r++) { const k = key(q, r); if (road.has(k) || plan[k] || hd(q, r) < 2) continue;
         const ns = nb(q, r); if (!ns.some(x => road.has(x) && x !== key(0, 0))) continue; if (ns.some(isB)) continue; out.push([q, r]); } return out; };
@@ -1507,11 +1515,13 @@
       S.cave = c; stats.towns = (stats.towns || 0) + 1; tiles = new Map(); mons = new Map(); particles = [];
       // the town is planned up front but revealed one hex at a time as you walk its streets; buildings sit a street apart
       const bs = shuffle(['store', 'spellshop', unlocked('smith') ? 'smith' : '', 'enchanter', ...shuffle(TOWN_EXTRA).slice(0, 2)]), plan = {};
-      c.plan = townLayout(bs.filter(Boolean)); Object.assign(plan, c.plan);
+      c.style = pick(TOWN_STYLES); c.pave = pick(['cobble', 'dirtroad', 'sandroad', 'slateroad']); c.lampP = .15 + rnd() * .5;
+      c.plan = townLayout(bs.filter(Boolean), c.style); Object.assign(plan, c.plan);
       tiles.set(key(0, 0), { q: 0, r: 0, type: 'towngate', born: gt, phase: 0, loot: [], town: true });
       c.stockAt = S.revealed;
-      toast('You enter the town of ' + c.name + '. Walk its streets to discover its buildings. Nothing hunts you here.');
+      toast('You enter the town of ' + c.name + '. Nothing hunts you here.');
     }
+    if (c.plan) for (const k2 in c.plan) { const [q2, r2] = k2.split(',').map(Number); townReveal(q2, r2, true); }   // the whole town is visible as soon as you walk in
     guy.q = 0; guy.r = 0; guy.x = 0; guy.y = 0; guy.mv = null; guy.target = null; guy.pending = null; guy.prev = null;
     if (pet) { pet.q = 0; pet.r = 0; pet.x = -10; pet.y = 0; }
     cam.x = 0; cam.y = -10; flash = .4; bagSel = null; lockDirty = true; hudDirty = true;
@@ -3311,6 +3321,9 @@
     grass:  { top: ['#1c8448','#2caa4a','#56cc4c','#96ea5c'], lip: '#1c7c44', ...SOIL, deco: 'grass', roots: 1 },
     dirt:   { top: ['#70462e','#8c5c34','#aa7842','#cea05e'], lip: '#5e3a28', ...SOIL, deco: 'dirt' },
     bog:    { top: ['#1e2a14','#2e3e1a','#465a22','#6a7a30'], lip: '#18220e', side: ['#2a2018','#3a2c1e','#4a3a26'], dots: '#121a0a', rock: ['#3a4a2a','#2a3820','#1a2414'], deco: 'stone' },
+    dirtroad: { top: ['#4a3828','#5e4632','#7a5c40','#a07a54'], lip: '#3a2a1c', side: ['#30364e','#424a64','#58627c'], dots: '#2a1e14', rock: ['#4c5068','#363a50','#24263a'], deco: 'dirt' },
+    sandroad: { top: ['#8a6038','#a87a46','#c89a5c','#e8c084'], lip: '#5a4c32', side: ['#30364e','#424a64','#58627c'], dots: '#4a3e28', rock: ['#4c5068','#363a50','#24263a'], deco: 'stone' },
+    slateroad: { top: ['#3a4048','#4c535c','#646c76','#8a929c'], lip: '#2a3036', side: ['#30364e','#424a64','#58627c'], dots: '#1e2228', rock: ['#4c5068','#363a50','#24263a'], deco: 'stone' },
     cobble: { top: ['#5a4e44','#766858','#968670','#c4b294'], lip: '#4a4036', side: ['#30364e','#424a64','#58627c'], dots: '#242840', rock: ['#4c5068','#363a50','#24263a'], deco: 'stone' },
     stone:  { top: ['#4a5270','#666f8a','#8a94a8','#b8c2cc'], lip: '#424a64', side: ['#30364e','#424a64','#58627c'], dots: '#242840', rock: ['#4c5068','#363a50','#24263a'], deco: 'stone' },
     water:  { top: ['#1856bc','#2278e0','#38a2f4','#80d2ff'], lip: '#1c7c44', ...SOIL, deco: 'water', roots: 1, foam: '#eafaff' },
@@ -3335,7 +3348,7 @@
       case 'stone': case 'wall': case 'vault': case 'boulder': case 'ore': case 'flint': case 'cave': case 'cavelit': case 'cliff': case 'cliffup': return 'stone';
       case 'merchant': case 'rubble': return 'dirt';
       case 'smith': return t.town ? 'cobble' : 'dirt';
-      case 'road': return 'cobble';
+      case 'road': return (S.cave && S.cave.pave) || 'cobble';
       case 'towngate': return t.room === 'crystal' ? 'crys' : t.room === 'castle' ? 'marble' : t.room ? 'stone' : 'cobble';
       case 'vfloor': case 'vaultopen': return 'stone';
       case 'lava': case 'obsfield': return 'burnt';
