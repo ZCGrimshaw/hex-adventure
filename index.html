@@ -1068,7 +1068,7 @@
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 124;
+  const BUILD = 125;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -1204,7 +1204,7 @@
   // monsters scale with both how far you have explored and your own level
   // monster level follows how far you have explored, never your own level: every level you gain is a real step ahead
   const expLvl = (d) => 1 + Math.min(d, 150) / 9 + Math.max(0, d - 150) / 20;
-  const scaleL = (d) => Math.max(1, Math.round(.55 * (1 + d / 15) + .6 * expLvl(d)));
+  const scaleL = (d) => Math.max(1, Math.round(d <= 150 ? 1 + d / 24 : 7.25 + (d - 150) / 15));   // matches how fast real players level: about level 4 by tile 70
   function makeMonster(d, o) {
     o = o || {};
     const av = MON.filter(m => m.d <= d), base = o.base || pick(rnd() < 0.75 ? av.slice(-4) : av);
