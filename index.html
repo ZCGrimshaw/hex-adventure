@@ -1068,7 +1068,7 @@
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 125;
+  const BUILD = 126;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -1208,7 +1208,8 @@
   function makeMonster(d, o) {
     o = o || {};
     const av = MON.filter(m => m.d <= d), base = o.base || pick(rnd() < 0.75 ? av.slice(-4) : av);
-    const L = Math.max(1, scaleL(d) + pick([-1, 0, 0, 1]) + (o.lv || 0));
+    // a monster found on a newly revealed tile is built around you: your level -1 to +2, with the world's depth as a floor so it never falls far behind
+    const L = Math.max(1, (o.fromTile && P && !S.cave ? Math.max(P.lvl + pick([-1, 0, 0, 1, 1, 2]), scaleL(d) - 2) : scaleL(d) + pick([-1, 0, 0, 1])) + (o.lv || 0));
     const elite = !!o.elite || (d > 60 && rnd() < Math.min(.2, .06 + d / 2500)), late = Math.min(.25, Math.max(0, d - 150) / 1200);
     const m = { name: (elite && base !== MIMIC ? 'Elite ' : '') + base.n, base, L, elite, trait: base.t, heldXp: 0, cool: 0,
       maxHp: Math.round((10 + 6 * L) * base.hp * (elite ? 1.7 : 1) * (1 + late)), atk: (3 + 1.75 * L) * base.atk * (elite ? 1.25 : 1) * (1 + late), def: .8 * L * base.def,
@@ -1321,7 +1322,7 @@
       case 'vines': case 'ore': case 'flint': t.type = type; t.units = 2; break;
       case 'crystal': t.type = type; t.units = rnd() < .4 ? 2 : 1; break;
       case 'gear': if (!t.loot.length) t.loot.push(makeGear(d)); break;
-      case 'monster': if (d > 10 && rnd() < 0.28) { t.type = 'chest'; t.safe = true; } placeMon(makeMonster(d), q, r); break;
+      case 'monster': if (d > 10 && rnd() < 0.28) { t.type = 'chest'; t.safe = true; } placeMon(makeMonster(d, { fromTile: 1 }), q, r); break;
       case 'burning': t.type = type; t.burnUntil = gt + 150; addDue(['river']); break;
       case 'vault': t.type = type; if (!S.keyDue) S.vaultAt = S.revealed; S.keyDue = true; break;
       case 'lair': t.type = 'lair'; setupBoss(t, d); break;
@@ -4959,7 +4960,14 @@
     const ct = curTile(), inTile = ct && ct.loot.indexOf(g) >= 0, inBag = P.bag.indexOf(g) >= 0, canEq = (inTile || inBag) && !B && S.state === 'play' && !guy.mv;
     const old = P.eq[slotFor(g)], sl = SLOTS.find(x => x[0] === slotFor(g))[1];
     const pips = (it) => { const cap = Math.max(upCap(), it.up || 0), u = it.up || 0; let s = ''; for (let i = 0; i < cap; i++) s += '<i class="pip' + (i < u ? ' on' : '') + '"></i>'; return '<div class="dim" style="font-size:10px;letter-spacing:1px;margin-top:4px">REFORGE SLOTS</div><div class="pips" title="Each gold diamond is a reforge already done; empty ones can still be reforged at a smith">' + s + '</div>'; };
-    const extra = (it) => { const cap = Math.max(upCap(), 0), one = (lab, n, what) => '<div class="dim" style="font-size:11px;margin-top:2px" title="' + what + '">' + lab + ' <b style="color:' + (n >= cap ? '#ffd23a' : '#cfe')+ '">' + n + ' / ' + cap + '</b></div>'; let h = ''; const sl = slotFor(it); if (sl === 'weapon') h += one('Sharpened with stones', it.sharp || 0, 'Use a stone from your bag on a weapon: +1 ATK each time'); if (sl === 'chest') h += one('Plated with iron', it.plate || 0, 'Use iron from your bag on chest armor: +1 DEF each time'); return h; };
+    const extra = (it) => { const cap = Math.max(upCap(), 0), sl = slotFor(it); if (sl === 'ring1' || sl === 'ring2' || it.slot === 'ring') return '';
+      const wpn = sl === 'weapon', n = wpn ? it.sharp || 0 : it.plate || 0; let s2 = ''; for (let i = 0; i < Math.max(cap, n); i++) s2 += '<i class="pip' + (i < n ? ' on' : '') + '"></i>';
+      // what this piece would be with every slot filled
+      const mx = Object.assign({}, it), [st, amt] = smithStat(it); if (wpn) mx.atk = (mx.atk || 0) + Math.max(0, cap - n); else mx.def = (mx.def || 0) + Math.max(0, cap - n);
+      mx[st] = (mx[st] || 0) + Math.max(0, upCap() - (it.up || 0)) * amt; const full = n >= cap && (it.up || 0) >= upCap();
+      const ms = STATS.filter(([k]) => mx[k]).map(([k]) => ({ atk: 'ATK', def: 'DEF', hp: 'HP', mp: 'MP', crit: 'CRIT', flee: 'FLEE' })[k] + ' +' + mx[k]).join(', ');
+      return '<div class="dim" style="font-size:10px;letter-spacing:1px;margin-top:4px">' + (wpn ? 'SHARPENED WITH STONE' : 'PLATED WITH IRON') + '</div><div class="pips" title="Each gold diamond is one ' + (wpn ? 'stone used to sharpen it' : 'iron used to plate it') + '">' + s2 + '</div>' +
+        '<div style="font-size:11px;margin-top:3px;color:' + (full ? '#ffd23a' : '#9fd8ff') + '">' + (full ? 'Fully upgraded' : 'Maxed out: ' + ms) + '</div>'; };
     const card = (it, title) => '<div class="gc' + (it ? '' : ' none') + '"><div class="gt">' + title + '</div>' +
       (it ? '<div class="gi" style="border-color:' + it.col + ';box-shadow:0 0 12px ' + it.col + '66"><img src="' + gearIconURL(it) + '"></div><div class="gn" style="color:' + it.col + '">' + it.name + '</div><div class="dim" style="font-size:12px">' + (it.tier != null && typeof TIERN !== 'undefined' && TIERN[it.tier] ? TIERN[it.tier] + ' ' : '') + (SLOTS.find(x => x[0] === slotFor(it)) || ['', ''])[1] + '</div>' + pips(it) + extra(it) + '<div class="gd">' + gearDesc(it) + '</div>'
         : '<div class="dim" style="height:150px;display:flex;align-items:center;justify-content:center">Nothing equipped</div>') + '</div>';
@@ -6378,7 +6386,7 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
   // blacksmith: mild, paid upgrades (up to +3 per item)
   let smithOpen = false;
   // every 100 tiles you reach is a milestone: gear can be reforged, sharpened and plated one step further
-  const upCap = () => 3 + Math.floor(((S && S.revealed) || 0) / 100);
+  const upCap = () => { const r = (S && S.revealed) || 0; return 3 + (r >= 200 ? 1 + Math.floor((r - 200) / 150) : 0); };
   const SMITH_MAX_OLD = 3;
   const smithStat = (g) => g.slot === 'weapon' ? ['atk', 1] : g.slot === 'ring' ? (g.atk ? ['atk', 1] : g.def ? ['def', 1] : g.hp ? ['hp', 2] : g.mp ? ['mp', 2] : ['crit', 1]) : ['def', 1];
   // the smith charges what you can bear: a share of the gold you carry (bigger for each reforge), never less than the base price
