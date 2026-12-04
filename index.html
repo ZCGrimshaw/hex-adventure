@@ -1069,7 +1069,7 @@
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 129;
+  const BUILD = 130;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -4994,10 +4994,10 @@
       const d = a - b, col = d > 0 ? '#7dff8f' : d < 0 ? '#ff7a6a' : '#9ab';
       rows += '<tr><td style="text-align:left">' + lab + '</td><td>' + (old ? b : '-') + '</td><td><b>' + a + '</b></td><td style="color:' + col + ';font-weight:700">' + (d > 0 ? '+' : '') + d + '</td></tr>';
     }
-    $('inspectBox').innerHTML = '<h2>' + (inspList.length > 1 ? '<button class="act" data-ic="-1" style="float:left">&#9664;</button><button class="act" data-ic="1" style="float:right">&#9654;</button>' : '') + sl.toUpperCase() + (inspList.length > 1 ? '<div class="dim" style="font-size:12px;letter-spacing:1px">ITEM ' + (inspIdx + 1) + ' OF ' + inspList.length + '</div>' : '') + '</h2><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">' + card(old, 'EQUIPPED') + (inspList.length > 1 ? '<div data-ic="1" title="Next item" style="cursor:pointer;flex:1;min-width:150px;display:flex">' : '<div style="flex:1;min-width:150px;display:flex">') + card(g, inspSrc === 'shop' ? 'IN THE SHOP' : inspSrc === 'bag' ? 'IN YOUR BAG' : 'ON THE GROUND') + '</div></div>' +
+    $('inspectBox').innerHTML = '<h2>' + (inspList.length > 1 ? '<button class="act" data-ic="-1" style="float:left">&#9664;</button><button class="act" data-ic="1" style="float:right">&#9654;</button>' : '') + sl.toUpperCase() + (inspList.length > 1 ? '<div class="dim" style="font-size:12px;letter-spacing:1px">ITEM ' + (inspIdx + 1) + ' OF ' + inspList.length + '</div>' : '') + '</h2><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">' + card(old, 'EQUIPPED') + (inspList.length > 1 ? '<div data-ic="1" title="Next item" style="cursor:pointer;flex:1;min-width:150px;display:flex">' : '<div style="flex:1;min-width:150px;display:flex">') + card(g, inspSrc === 'shop' ? 'IN THE SHOP' : inspSrc === 'bag' ? 'IN YOUR BAG' : inspSrc === 'stash' ? 'IN YOUR STASH' : 'ON THE GROUND') + '</div></div>' +
       '<table class="gtab"><tr class="dim"><th style="text-align:left"></th><th>Now</th><th>This</th><th>Change</th></tr>' + rows + '</table>' +
       (canEq ? '<button class="act hot" data-ieq="1" style="margin-top:10px;font-size:16px">Equip ' + g.name + (gpower(g) > gpower(old) ? ' &#9650;' : '') + '</button>' : '') + (canEq && inTile ? ' <button class="act" data-icarry="1" style="margin-top:10px">Carry it<small>2 bag slots</small></button>' : '') + '<div class="dim" style="margin-top:8px;font-size:12px">' + (inspList.length > 1 ? 'Click the item, the arrows, or press Left / Right to flip through. ' : '') + 'Click outside or press Esc to close</div>';
-    $('inspect').style.display = 'flex'; inspectOpen = true;
+    $('inspect').style.display = 'flex'; $('inspect').style.zIndex = 13; inspectOpen = true;
   }
   let inspectOpen = false, inspSrc = '';
   // everything you are wearing, side by side, with all the details
@@ -5144,9 +5144,9 @@
     let used = 0; P.bag.forEach((e, i) => { used += esize(e); h += slotHTML(e, 'data-b="' + i + '"'); }); for (let i = used; i < P.bagCap; i++) h += '<div class="slot empty"></div>';
     h += '</div><div class="sec"><span>STASH (identical items stack, 5 per slot)</span><span>' + stashUsed() + ' / ' + S.stashCap + '</span></div><div class="grid">';
     used = 0; const cnt = {}, order = [];
-    S.stash.forEach((e, i) => { if (typeof e === 'string') { if (!cnt[e]) { cnt[e] = 0; order.push(e); } cnt[e]++; } else { used += 2; h += slotHTML(e, 'data-s="' + i + '"', '<span class="eq" data-se="' + i + '">EQUIP</span>'); } });
+    S.stash.forEach((e, i) => { if (typeof e === 'string') { if (!cnt[e]) { cnt[e] = 0; order.push(e); } cnt[e]++; } else { used += 2; h += slotHTML(e, 'data-s="' + i + '"', '<span class="eq" data-se="' + i + '">EQUIP</span><span class="eq" data-sc="' + i + '" style="left:2px;right:auto;background:#1a3a5a;color:#9fd8ff" title="Compare with what you are wearing">VS</span>'); } });
     for (const id of order) { let left = cnt[id]; while (left > 0) { const n = Math.min(STACK, left); left -= n; used += isize(id);
-      h += slotHTML(id, 'data-st="' + id + '"', n > 1 ? '<span class="eq" style="background:#000c;color:#ffe27a;top:auto;bottom:16px;right:2px">x' + n + '</span>' : '').replace('class="slot', 'class="slot' + (stSel === id ? ' sel' : '')); } }
+      h += slotHTML(id, 'data-st="' + id + '"', (n > 1 ? '<span class="eq" style="background:#000c;color:#ffe27a;top:auto;bottom:16px;right:2px">x' + n + '</span>' : '') + (TOOLS[id] ? '<span class="eq" data-stt="' + id + '" title="Put it in your tool slot">TOOL</span>' : '')).replace('class="slot', 'class="slot' + (stSel === id ? ' sel' : '')); } }
     for (let i = used; i < S.stashCap; i++) h += '<div class="slot empty"></div>';
     h += '</div>';
     if (stSel && cnt[stSel] > 1) { const tot = cnt[stSel]; stQty = Math.max(1, Math.min(stQty || 1, tot));
@@ -5168,6 +5168,10 @@
     const rmNo = remoteStash() && (t.id === 'stAll' || t.closest('#stExp') || t.closest('[data-se]') || t.closest('[data-un]') || t.closest('[data-b]'));
     if (rmNo) { toast('Storing items needs a shrine'); return; }
     if (t.id === 'stAll') return storeAll();
+    const sc = t.closest('[data-sc]'); if (sc) { const g = S.stash[+sc.dataset.sc]; return inspectGear(g, S.stash.filter(x => typeof x !== 'string'), 'stash'); }
+    const stt = t.closest('[data-stt]'); if (stt) { const id = stt.dataset.stt, k = S.stash.indexOf(id); if (k < 0) return;
+      if (P.tool && remoteStash()) { toast('Swapping tools into the stash needs a shrine'); return; }
+      S.stash.splice(k, 1); const old = P.tool; if (old) S.stash.push(old); P.tool = id; toast(ITEMS[id].name + ' goes in your tool slot' + (old ? '; ' + ITEMS[old].name + ' goes into the stash' : '')); hudDirty = true; return renderStash(); }
     const se = t.closest('[data-se]'); if (se) return stashEquip(+se.dataset.se);
     const un = t.closest('[data-un]'); if (un) return unequipToStash(un.dataset.un);
     const b = t.closest('[data-b]'); if (b) { const i = +b.dataset.b; clearTimeout(stTapT);
