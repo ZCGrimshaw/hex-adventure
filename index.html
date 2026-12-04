@@ -1069,7 +1069,7 @@
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 130;
+  const BUILD = 131;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -2858,6 +2858,8 @@
       if (m.boss) return; P.bag.splice(arg, 1); stats.items++; stats.fled++; m.cool = gt + 8; blog('You vanish in a cloud of smoke!'); B.result = 'fled'; B.turn = 'done'; hudDirty = true;
       if (TEST) closeBattle(); else { renderBattle(); later(closeBattle, 600); } return;
     } else if (type === 'spring') { const st = springHere(); if (!st) return; drinkSpring(st); blog('You drink from the spring: HP and MP fully restored!'); hudDirty = true; }
+    else if (type === 'throw') { const g = P.bag[arg]; if (!g || g.slot !== 'weapon') return; P.bag.splice(arg, 1); stats.items++;
+      const d = hitMon(Math.max(1, (pAtk() * .5 + g.atk * 1.6 * (g.dm || 1)) * (.85 + .3 * rnd()) - mdef(m) * .4), '#ffd23a'); blog('You hurl your ' + g.name + ' at ' + m.name + ' for ' + d + '! It is lost for good.'); hudDirty = true; }
     else if (type === 'item') { if (!battleUsable(P.bag[arg])) return; const msg = useItem(arg, true); if (!msg) return; blog(msg + '.'); }
     else if (type === 'run') {
       if (m.boss) return;
@@ -3197,7 +3199,8 @@
     for (let i = 0; i < n; i++) { const a = rnd() * 6.283, s = (.3 + rnd() * .7) * sp;
       particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s * .6 + (up || 0), life: .4 + rnd() * .6, max: 1, col: pick(cols), s: rnd() < .3 ? 2 : 1, g: g === undefined ? 160 : g }); }
   }
-  function toast(msg) { try { const L = S.log || (S.log = []); if (!L.length || L[L.length - 1].m !== msg) { L.push({ s: stats.steps | 0, t: S.revealed | 0, m: String(msg).slice(0, 300) }); if (L.length > 400) L.splice(0, L.length - 400); } } catch (_) {} if (TEST) return; $('toastText').textContent = msg; $('toast').style.opacity = 1; toastT = 3.2; }
+  const plainTxt = (m) => String(m).replace(/<[^>]*>/g, '').replace(/&#(\d+);/g, (a, n) => String.fromCharCode(+n)).replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');
+  function toast(msg) { msg = plainTxt(msg); try { const L = S.log || (S.log = []); if (!L.length || L[L.length - 1].m !== msg) { L.push({ s: stats.steps | 0, t: S.revealed | 0, m: String(msg).slice(0, 300) }); if (L.length > 400) L.splice(0, L.length - 400); } } catch (_) {} if (TEST) return; $('toastText').textContent = msg; $('toast').style.opacity = 1; toastT = 3.2; }
 
   // =====================================================
   //  DRAWING PRIMITIVES (all draw into G)
@@ -3670,8 +3673,8 @@
       case 'choirdone': ob('crys1', 30, 22, 15, 18, fCrystals(1), cx, cy + 3); break;
       case 'vfloor': case 'xfloor': if (hash(t.q * 7 + t.r) > .5) ob(ty === 'xfloor' ? 'crys1' : 'bones', ty === 'xfloor' ? 30 : 32, ty === 'xfloor' ? 22 : 14, ty === 'xfloor' ? 15 : 16, ty === 'xfloor' ? 18 : 8, ty === 'xfloor' ? fCrystals(1) : fBones, cx + 10, cy + 4); break;
       case 'ice': ob('ice', 32, 28, 15, 25, fIce, cx, cy + 3); glow(cx, cy - 10, 18, '#a0e8ff', .25); if (Math.floor(gt * 3) % 4 === 0) px(cx + 7, cy - 18, 1, 1, '#ffffff'); break;
-      case 'chasm': case 'bridge': ob('chasm' + vr, 50, 30, 25, 15, fChasm(vr), cx, cy, false);
-        for (let i = 0; i < 4; i++) if (Math.floor(gt * 2 + i * 3) % 5) px(cx - 10 + hash(i + t.q) * 20, cy + 1 + hash(i + t.r + 4) * 5, 1, 1, '#6a6a8a');
+      case 'chasm': case 'bridge':   // the hole itself is cut out of the tile; a little dust drifts down through it
+        for (let i = 0; i < 3; i++) { const k = (gt * .4 + i / 3) % 1; px(cx - 2 + Math.sin(gt + i * 2) * 2, cy - 8 + k * 30, 1, 1, '#8a7a6a'); }
         if (ty === 'bridge') ob('bridge', 56, 22, 28, 11, fBridge, cx, cy); break;
       case 'burning': case 'blaze':
         if (ty === 'burning') { const w = Math.floor(gt * 3) % 2; px(cx - 2, cy - 13, 4, 4, '#f5c78e'); px(cx - 2, cy - 15, 4, 2, '#5a3a20'); px(cx - 2, cy - 9, 4, 6, '#3b78e0'); px(cx - 2, cy - 3, 1, 3, '#27396b'); px(cx + 1, cy - 3, 1, 3, '#27396b'); px(cx + 2, cy - 14 + w * 2, 1, 4, '#f5c78e'); px(cx - 3, cy - 9, 1, 3, '#f5c78e');
@@ -3951,9 +3954,20 @@
         g.fillStyle = c1; for (let k = 0; k < 5; k++) { const a = k * 1.2566; g.beginPath(); g.arc(x + Math.cos(a) * .95 * m, y + Math.sin(a) * .6 * m - m, .7 * m, 0, 7); g.fill(); }
         g.fillStyle = c2; g.beginPath(); g.arc(x, y - m, .5 * m, 0, 7); g.fill(); } }
   }
+  function cutChasm(c, m, vr) {   // erase a jagged crack running front to back through the whole island, then edge it with rock
+    const g = c.getContext('2d'), ms = m / LK, P2 = (x, y) => [(x + LTOX) * ms, (y + LTOY) * ms], L = [], Rr = [];
+    for (let y = -LHT - 4; y <= LHT + LD + LD2 + 6; y += 3) { const w = Math.sin(y * .09 + vr * 1.7) * 5 + Math.sin(y * .23 + vr) * 2, hw = 15 + 3 * Math.sin(y * .19 + vr * 2.3) + (h2(Math.floor(y), vr + 3) - .5) * 3;
+      L.push(P2(w - hw, y)); Rr.unshift(P2(w + hw, y)); }
+    const path = () => { g.beginPath(); [...L, ...Rr].forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); };
+    g.save(); g.globalCompositeOperation = 'destination-out'; path(); g.fill(); g.restore();
+    g.save(); g.globalCompositeOperation = 'source-atop'; g.lineJoin = 'round';
+    for (const [pts, lit] of [[L, 0], [Rr, 1]]) { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
+      g.strokeStyle = '#0a0608'; g.lineWidth = 5 * ms; g.stroke(); g.strokeStyle = lit ? '#6a5040' : '#3a2a20'; g.lineWidth = 2 * ms; g.stroke(); }
+    g.restore(); return c;
+  }
   function drawTile(t, cx, cy) {
     const pk = palKey(t), water = TP[pk].deco === 'water', vr = water ? 0 : varOf(t), fr = water ? Math.floor(gt * 6) % 8 : 0;
-    const c = TEST ? null : texGet('T|' + pk + '|' + vr + '|' + fr, (m) => lpTile(pk, vr, fr, m));
+    const cut = t.type === 'chasm' || t.type === 'bridge', c = TEST ? null : cut ? texGet('TC|' + pk + '|' + vr, (m) => cutChasm(lpTile(pk, vr, 0, m), m, vr)) : texGet('T|' + pk + '|' + vr + '|' + fr, (m) => lpTile(pk, vr, fr, m));
     if (c) drawHi(c, cx - LTOX / LK, cy - LTOY / LK, c.width / c.m, c.height / c.m);
     else G.drawImage(tileCanvas(pk, varOf(t), water ? Math.floor(gt * 5) % 4 : 0), cx - OX, cy - OY);
   }
@@ -6574,11 +6588,11 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
     else if (B.turn === 'enemy') h = '<div class="small">...</div>';
     else if (B.menu === 'magic') { for (const k of activeSpells().filter(x => x !== 'recall')) h += btn(SPELLS[k].name, SPELLS[k].cost + ' MP · ' + SPELLS[k].desc, 'magic', k, P.mp < SPELLS[k].cost && 'poor'); h += btn('Back', '', 'menu', 'main'); }
     else if (B.menu === 'bow') { for (const [k, nm, ds] of [['arrow', 'Arrow', ''], ['farrow', 'Fire arrow', 'extra damage'], ['iarrow', 'Ice arrow', 'freezes (not bosses)'], ['parrow', 'Poison arrow', 'poisons']]) if (ammo(k)) h += btn('<img class="px' + (GURL.has(ICONURL[k]) ? ' sm' : '') + '" src="' + ICONURL[k] + '" style="width:18px;height:18px;vertical-align:middle"> ' + nm, ammo(k) + ' left' + (ds ? ' · ' + ds : ''), 'shoot', k); h += btn('Back', '', 'menu', 'main'); }
-    else if (B.menu === 'items') { P.bag.forEach((id, i) => { if (battleUsable(id)) h += btn('<img class="px' + (GURL.has(ICONURL[id]) ? ' sm' : '') + '" src="' + ICONURL[id] + '" style="width:18px;height:18px;vertical-align:middle"> ' + ITEMS[id].name, ITEMS[id].d, 'item', i); }); h += btn('Back', '', 'menu', 'main'); }
+    else if (B.menu === 'items') { P.bag.forEach((id, i) => { if (id && id.slot === 'weapon') h += btn('<img src="' + gearIconURL(id) + '" style="width:18px;height:18px;vertical-align:middle"> Throw ' + id.name, 'one big hit, but the weapon is gone', 'throw', i); else if (battleUsable(id)) h += btn('<img class="px' + (GURL.has(ICONURL[id]) ? ' sm' : '') + '" src="' + ICONURL[id] + '" style="width:18px;height:18px;vertical-align:middle"> ' + ITEMS[id].name, ITEMS[id].d, 'item', i); }); h += btn('Back', '', 'menu', 'main'); }
     else {
       const ch = clamp(50 + gsum('flee') + 10 * sk('flee') - (m.elite ? 15 : 0), 15, 95);
       h = btn('Attack', '', 'attack') + btn('Defend', P.eq.shield ? 'block 70%' : 'block 55%', 'defend') + btn('Magic', activeSpells().length ? '' : 'none equipped', 'menu', 'magic', !activeSpells().length) +
-        btn('Items', '', 'menu', 'items', !P.bag.some(battleUsable)) + (P.bag.includes('bow') ? btn('Shoot', ['arrow', 'farrow', 'iarrow', 'parrow'].reduce((s, k) => s + ammo(k), 0) + ' arrows', 'menu', 'bow', !['arrow', 'farrow', 'iarrow', 'parrow'].some(ammo)) : '') + (springHere() ? btn('Drink spring', 'full HP and MP, one use', 'spring') : '') + (m.boss ? btn('Run', 'no escape!', 'run', '', true) : btn('Run', ch + '% chance', 'run'));
+        btn('Items', '', 'menu', 'items', !P.bag.some(x => battleUsable(x) || (x && x.slot === 'weapon'))) + (P.bag.includes('bow') ? btn('Shoot', ['arrow', 'farrow', 'iarrow', 'parrow'].reduce((s, k) => s + ammo(k), 0) + ' arrows', 'menu', 'bow', !['arrow', 'farrow', 'iarrow', 'parrow'].some(ammo)) : '') + (springHere() ? btn('Drink spring', 'full HP and MP, one use', 'spring') : '') + (m.boss ? btn('Run', 'no escape!', 'run', '', true) : btn('Run', ch + '% chance', 'run'));
     }
     $('bBtns').innerHTML = h; hudDirty = true;
   }
