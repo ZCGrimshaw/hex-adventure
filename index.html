@@ -1069,7 +1069,7 @@
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 131;
+  const BUILD = 132;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -2996,7 +2996,7 @@
     if (S.deaths >= skullCap()) return gameOver();
     guy.q = S.cp.q; guy.r = S.cp.r; const w = toWorld(guy.q, guy.r); guy.x = w.x; guy.y = w.y; guy.mv = null; guy.target = null; guy.prev = null; if (pet) { pet.q = guy.q; pet.r = guy.r; pet.x = w.x - 10; pet.y = w.y; pet.hp = pet.max; }
     P.hp = maxHP(); P.mp = maxMP(); flash = 1; cam.x = w.x; cam.y = w.y - 6; later(saveNow, 50);
-    if (!TEST && pname.length < 2) later(() => askName(() => {}), 1200);
+    // the name is only asked for when the run ends (see gameOver)
     if (saved) later(() => cheer('clasp', 'The Clasp of Salvation shattered!', ['As you fell, it burst into blue light and wrapped around you', 'You kept all your gear and everything in your bag', 'It is gone now. Find or craft another'], '&#128735;'), 800);
     toast((saved ? 'The Clasp of Salvation shatters, and your gear stays with you. ' : inCave ? 'The cave collapsed. Your gear and lost XP wait at its entrance. ' : 'You wake at the checkpoint. Your gear lies where you fell, your stash is safe. ') + '(' + (skullCap() - S.deaths) + ' lives left)'); hudDirty = true;
   }
@@ -3868,6 +3868,9 @@
   try { const v = parseFloat(localStorage.getItem('hexq')); if (v >= .4 && v <= 1) rq = v; } catch (_) {}
   function texGet(k, build) { let e = TEX.get(k); if (e && e.c && e.c.lost) { TEX.delete(k); e = null; } if (e && e.m === texM) return e.c; if (!TQS.has(k)) { TQS.add(k); TQ.push([k, build]); } return e ? e.c : null; }
   function texNow(k, build, m) { m = m || texM; const e = TEX.get(k); if (e && e.m === m && !(e.c && e.c.lost)) return e.c; const c = build(m); TEX.set(k, { c, m }); return c; }
+  // detailed art fades in the first time it is ready, instead of a rough version being swapped out
+  let booting = true; const FIRST = new Map();
+  const fadeA = (k) => { if (!FIRST.has(k)) FIRST.set(k, booting ? -99 : gt); return Math.min(1, Math.max(0, (gt - FIRST.get(k)) / .25)); };
   function texPump(ms) { const t0 = performance.now(); while (TQ.length && performance.now() - t0 < ms) { const [k, build] = TQ.shift(); TQS.delete(k); const e = TEX.get(k); if (e && e.m === texM) continue;
     try { TEX.set(k, { c: build(texM), m: texM }); } catch (er) { console.error(er); } } }
   function drawHi(c, x, y, w, h) { G.imageSmoothingEnabled = true; G.drawImage(c, x, y, w, h); G.imageSmoothingEnabled = false; }
@@ -3968,8 +3971,9 @@
   function drawTile(t, cx, cy) {
     const pk = palKey(t), water = TP[pk].deco === 'water', vr = water ? 0 : varOf(t), fr = water ? Math.floor(gt * 6) % 8 : 0;
     const cut = t.type === 'chasm' || t.type === 'bridge', c = TEST ? null : cut ? texGet('TC|' + pk + '|' + vr, (m) => cutChasm(lpTile(pk, vr, 0, m), m, vr)) : texGet('T|' + pk + '|' + vr + '|' + fr, (m) => lpTile(pk, vr, fr, m));
-    if (c) drawHi(c, cx - LTOX / LK, cy - LTOY / LK, c.width / c.m, c.height / c.m);
-    else G.drawImage(tileCanvas(pk, varOf(t), water ? Math.floor(gt * 5) % 4 : 0), cx - OX, cy - OY);
+    if (TEST) { G.drawImage(tileCanvas(pk, varOf(t), water ? Math.floor(gt * 5) % 4 : 0), cx - OX, cy - OY); return; }
+    if (!c) return;   // not built yet: draw nothing rather than a rough stand-in
+    const a = fadeA('T' + pk + vr + (cut ? 'c' : '')); if (a < 1) G.globalAlpha = a; drawHi(c, cx - LTOX / LK, cy - LTOY / LK, c.width / c.m, c.height / c.m); G.globalAlpha = 1;
   }
 
   // ---- shape library ----
@@ -4070,10 +4074,13 @@
   }
   function ob(k, w, h, ax, ay, fn, x, y, ol, sw) {
     const sp = TEST ? null : objSpec(k), c = sp ? texGet('O|' + k, (m) => lpRender(sp, m)) : null;
-    if (!c) return obj(k, w, h, ax, ay, fn, x, y, ol, sw);
+    if (!sp) return obj(k, w, h, ax, ay, fn, x, y, ol, sw);
+    if (!c) return;
+    const a = fadeA('O' + k); if (a < 1) G.globalAlpha = a;
     if (ol !== false) softShadow(x + 1, y - .5, Math.max(6, c.pw * .75), .5);
     if (sw) { G.save(); G.translate(x, y); G.transform(1, 0, -sw / Math.max(10, c.ay), 1, 0, 0); G.translate(-x, -y); lpFeet(c, x, y, false); G.restore(); }
-    else lpFeet(c, x, y, false);
+    else lpFeet(c, x, y, false, 1, 1, a < 1 ? a : undefined);
+    G.globalAlpha = 1;
   }
 
   // ---- characters ----
@@ -4713,14 +4720,20 @@
     cam.x += (guy.x - cam.x) * .08; cam.y += (guy.y - 10 - elev(ct) - cam.y) * .08;
     if (guy.mv || guy.target) { const k = Math.pow(.04, dt); pan.x *= k; pan.y *= k; if (Math.abs(pan.x) + Math.abs(pan.y) < .5) pan.x = pan.y = 0; }
     const { ox, oy } = view();
-    G = ctx; ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0); ctx.imageSmoothingEnabled = false; texPump(TQ.length > 30 ? 16 : 9); if (!TQ.length) warmPump(B ? 2 : 5);
+    G = ctx; ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0); ctx.imageSmoothingEnabled = false; texPump(booting ? 60 : TQ.length > 30 ? 16 : 9); if (!TQ.length) warmPump(B ? 2 : 5);
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
     if (S.cave && !S.cave.town) { ctx.fillStyle = S.cave.realm ? '#140a2a' : '#060508'; ctx.fillRect(0, 0, W, H); for (let i = 0; i < 40; i++) { const x = Math.floor(((hash(i) * W * 1.3 - cam.x * .05) % W + W) % W), y = Math.floor(((hash(i + 40) * H * 1.3 - cam.y * .05 + gt * (4 + hash(i) * 8)) % H + H) % H); ctx.fillStyle = S.cave.realm ? '#9a7ae0' : '#2a2a3a'; ctx.fillRect(x, y, 1, 2); } }
-    else if (nebula) { const nx = -60 - clamp(cam.x * .02, -50, 50), ny = -60 - clamp(cam.y * .02, -50, 50); drawHi(nebula, nx, ny, nebula.uw, nebula.uh); if (planetC) lpFeet(planetC, nx + planetC.px, ny + planetC.py); if (moonC) lpFeet(moonC, nx + moonC.px, ny + moonC.py); }
+    else if (nebula) { const nx = -60 - clamp(cam.x * .03, -55, 55), ny = -60 - clamp(cam.y * .03, -55, 55); drawHi(nebula, nx, ny, nebula.uw, nebula.uh);
+      if (planetC) lpFeet(planetC, -60 + planetC.px - clamp(cam.x * .07, -140, 140), -60 + planetC.py - clamp(cam.y * .07, -140, 140));
+      if (moonC) lpFeet(moonC, -60 + moonC.px - clamp(cam.x * .11, -220, 220), -60 + moonC.py - clamp(cam.y * .11, -220, 220)); }
     if (!S.cave || S.cave.town) for (const s of stars) { const tw = .5 + .5 * Math.sin(gt * s.sp + s.b * 20); if (tw < .15 && s.b < .5) continue;
       const x = Math.floor(((s.x * W - cam.x * s.d) % W + W) % W), y = Math.floor(((s.y * H - cam.y * s.d) % H + H) % H);
       ctx.globalAlpha = .35 + .65 * s.b * tw; ctx.fillStyle = s.c; ctx.fillRect(x, y, s.s * .55, s.s * .55);
       if (s.s === 2 && tw > .85) { ctx.fillRect(x - .9, y + .37, 2.9, .36); ctx.fillRect(x + .37, y - .9, .36, 2.9); } }
+    ctx.globalAlpha = 1;
+    if (!S.cave) for (let i = 0; i < 9; i++) {   // the near layer: a few space rocks that slide past faster than the stars
+      const d = .18 + hash(i * 7.1) * .2, sz = 1.5 + hash(i * 3.3) * 3.5, x = ((hash(i) * W * 1.4 - cam.x * d + gt * (1 + hash(i + 9) * 2)) % (W * 1.4) + W * 1.4) % (W * 1.4) - W * .2, y = ((hash(i + 21) * H * 1.4 - cam.y * d) % (H * 1.4) + H * 1.4) % (H * 1.4) - H * .2;
+      ctx.globalAlpha = .55; ctx.fillStyle = '#2a2638'; ctx.beginPath(); ctx.ellipse(x, y, sz, sz * .75, hash(i) * 3, 0, 7); ctx.fill(); ctx.fillStyle = '#4a4660'; ctx.beginPath(); ctx.ellipse(x - sz * .25, y - sz * .2, sz * .5, sz * .35, 0, 0, 7); ctx.fill(); }
     ctx.globalAlpha = 1;
     if (!shoot && !S.cave && rnd() < .004) shoot = { x: rnd() * W, y: rnd() * H * .5, t: 0 };
     if (shoot) { shoot.t += dt; for (let i = 0; i < 10; i++) { ctx.globalAlpha = (1 - i / 10) * (1 - shoot.t / .7); ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(shoot.x + shoot.t * 240 - i * 3), Math.round(shoot.y + shoot.t * 90 - i * 1.1), 1, 1); } ctx.globalAlpha = 1; if (shoot.t > .7) shoot = null; }
@@ -5068,7 +5081,7 @@
     else st += '<div class="call dim">Next boss around tile ' + S.nextBoss + '</div>';
     if (S.quest) { const [hv, nd, dn] = questProg(S.quest); st += '<div class="call" style="border-color:#ffd23a"><b style="color:#ffe14a">&#128081; ' + S.quest.title + '</b><br>' + (dn ? 'Done! Return to any castle throne' : hv + ' / ' + nd) + '</div>'; }
     if (P.sp) st += '<div class="call" style="border-color:#ffd23a"><b style="color:#ffe14a">' + P.sp + ' skill point' + (P.sp > 1 ? 's' : '') + ' to spend!</b> Press K</div>';
-    st += '<button class="hallbtn" id="hallBtn">&#127942; Hall of Greats</button><button class="hallbtn" id="menuBtn" style="margin-top:4px;border-color:#5ab0ff;color:#bfe0ff">&#9776; Menu</button><button class="hallbtn" id="logBtn" style="margin-top:4px;border-color:#9a8aff;color:#d8d0ff">&#128220; Log</button>';
+    st += '<button class="hallbtn" id="menuBtn" style="border-color:#5ab0ff;color:#bfe0ff">&#9776; Menu</button><button class="hallbtn" id="hallBtn" style="margin-top:4px">&#127942; Hall of Greats</button><button class="hallbtn" id="musicBtn" style="margin-top:4px;border-color:#7dff8f;color:#c8ffd0">&#9835; Music</button><button class="hallbtn" id="logBtn" style="margin-top:4px;border-color:#9a8aff;color:#d8d0ff">&#128220; Log</button>';
     $('stat').innerHTML = st;
     $('skillBtn').classList.toggle('glow', P.sp > 0);
     { const hpp = Math.max(0, Math.min(100, Math.round(100 * P.hp / mh))); $('bStat').style.setProperty('--hp', hpp); $('bStatIn').textContent = P.lvl; $('bStat').classList.toggle('sp', P.sp > 0);
@@ -5134,7 +5147,7 @@
     $('bag').onclick = (e) => { if (B || S.state !== 'play') return; const s = e.target.closest('[data-i]'); if (!s || guy.mv) return; const i = +s.dataset.i; if (dblTap('bag' + i)) { bagSel = null; toggleHold(i); hudDirty = true; return; } aim = null; bagSel = bagSel === i ? null : i; hudDirty = true; };
     $('craftBtn').onclick = () => { if (B || S.state !== 'play') return; openCraft(); };
     $('bStat').onclick = () => setPV('stat'); $('bGear').onclick = () => setPV('gear'); $('bMap').onclick = () => setPV('map');
-    $('stat').onclick = (e) => { if (e.target.closest('#hallBtn') && !B && S.state === 'play') openHall(); else if (e.target.closest('#menuBtn')) openMenu('pause'); else if (e.target.closest('#logBtn')) openMenu('log');
+    $('stat').onclick = (e) => { if (e.target.closest('#hallBtn') && !B && S.state === 'play') openHall(); else if (e.target.closest('#menuBtn')) openMenu('pause'); else if (e.target.closest('#musicBtn')) openMenu('music'); else if (e.target.closest('#logBtn')) openMenu('log');
       else if (!isPhone() && e.target.closest('.hdr, .bar, .kv, .minline')) { $('stat').classList.toggle('min'); try { localStorage.setItem('hexstatmin', $('stat').classList.contains('min') ? '1' : '0'); } catch (_) {} } };
     $('skillBtn').onclick = () => { if (B || S.state !== 'play') return; openSkills(); };
     $('bookBtn').onclick = () => { if (B || S.state !== 'play') return; openBook(); };
@@ -6767,7 +6780,8 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
   if (!TEST) buildIcons();
   resize(); newGame(true);
   { const bootDone = () => { const b = $('boot'); if (b) { b.style.transition = 'opacity .25s'; b.style.opacity = '0'; setTimeout(() => b.remove(), 280); } };   // hide the blank new world until any saved run has loaded
-    loadSaved().then(found => { if (!found) startOnline(); }).catch(() => {}).finally(() => requestAnimationFrame(() => requestAnimationFrame(bootDone))); setTimeout(bootDone, 4000); }
+    const t0b = performance.now(), waitArt = () => { const el = performance.now() - t0b; if ((el > 400 && !TQ.length) || el > 7000) { booting = false; bootDone(); } else setTimeout(waitArt, 100); };   // stay on the loading screen until the art on screen is built
+    loadSaved().then(found => { if (!found) startOnline(); }).catch(() => {}).finally(() => requestAnimationFrame(() => requestAnimationFrame(waitArt))); }
   setTimeout(checkUpdate, 8000);
   if (window.innerWidth < 760 && !TEST) $('gear').classList.add('min');
   try { if (!TEST && !window.matchMedia('(max-width:760px)').matches && localStorage.getItem('hexstatmin') === '1') $('stat').classList.add('min'); } catch (_) {}
