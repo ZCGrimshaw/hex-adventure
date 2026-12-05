@@ -1069,7 +1069,7 @@
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 134;
+  const BUILD = 135;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -1193,6 +1193,16 @@
       g.name = 'Ring of ' + { atk: 'Might', def: 'Guard', hp: 'Vigor', mp: 'Mind', crit: 'Luck' }[k] + ' ' + t;
       g[k] = { atk: t + 1, def: t + 1, hp: 5 * t + 3, mp: 3 * t + 2, crit: 4 + 2 * t }[k];
     }
+    // variety: a quality roll on the main stat, and sometimes one or two bonus traits
+    const main = slot === 'weapon' ? 'atk' : slot === 'ring' ? Object.keys(GEMC).find(k => g[k]) : 'def';
+    const q = wpick([[-1, 20], [0, 48], [1, 23], [2, 9]]); if (q) { g[main] = Math.max(1, g[main] + q * (main === 'hp' ? 3 : main === 'mp' ? 2 : 1)); g.q = q; }
+    const AFX = { atk: [1 + Math.floor(t / 3), 'of Power'], def: [1 + Math.floor(t / 3), 'of the Wall'], hp: [3 + 2 * t, 'of the Bear'], mp: [2 + t, 'of Wisdom'], crit: [2 + t, 'of the Hawk'], flee: [3 + t, 'of the Wind'] };
+    const pool = Object.keys(AFX).filter(k => k !== main && !(slot !== 'weapon' && slot !== 'ring' && k === 'atk' && rnd() < .7)), na = rnd() < .14 + t * .02 ? 2 : rnd() < .4 ? 1 : 0; let sfx2 = '';
+    for (const k of shuffle(pool).slice(0, na)) { const v = Math.max(1, Math.round(AFX[k][0] * (.7 + rnd() * .6))); g[k] = (g[k] || 0) + v; if (!sfx2) sfx2 = AFX[k][1]; }
+    // never exactly the same as what you are wearing in that slot
+    const same = (o) => o && ['atk', 'def', 'hp', 'mp', 'crit', 'flee'].every(k => (o[k] || 0) === (g[k] || 0)) && (o.wc || '') === (g.wc || '');
+    if (P && P.eq) for (let n2 = 0; n2 < 6 && (slot === 'ring' ? same(P.eq.ring1) || same(P.eq.ring2) : same(P.eq[slot])); n2++) { const k = pick(['hp', 'mp', 'crit', 'flee']); g[k] = (g[k] || 0) + Math.max(1, Math.round(AFX[k][0] * .5)); if (!sfx2) sfx2 = AFX[k][1]; }
+    g.name = (q === 2 ? 'Superior ' : q === 1 ? 'Fine ' : q === -1 ? 'Crude ' : '') + g.name + (sfx2 && slot !== 'ring' ? ' ' + sfx2 : '');
     if (asc) {   // past the best tier, gear keeps getting stronger: Ascended gear
       g.asc = asc; if (g.atk) g.atk += 2 * asc; if (g.def) g.def += asc; if (g.hp) g.hp += 3 * asc; if (g.mp) g.mp += 2 * asc; if (g.crit) g.crit += asc;
       g.name = 'Ascended ' + g.name + (asc > 1 ? ' ' + asc : '');
