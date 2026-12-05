@@ -1069,7 +1069,7 @@
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 133;
+  const BUILD = 134;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -5007,7 +5007,7 @@
     inspSrc = src || '';
     inspList = list && list.length ? list : [g]; inspIdx = Math.max(0, inspList.indexOf(g));
     const ct = curTile(), inTile = ct && ct.loot.indexOf(g) >= 0, inBag = P.bag.indexOf(g) >= 0, canEq = (inTile || inBag) && !B && S.state === 'play' && !guy.mv;
-    const old = P.eq[slotFor(g)], sl = SLOTS.find(x => x[0] === slotFor(g))[1];
+    const worn = Object.values(P.eq).includes(g), old = P.eq[slotFor(g)], sl = SLOTS.find(x => x[0] === slotFor(g))[1];   // looking at something you wear: show it once, no comparison
     const pips = (it) => '';
     // blacksmith reforges: a stack of bars beside the icon that fills from the bottom
     const rbars = (it) => { const cap = Math.max(upCap(), it.up || 0), u = it.up || 0; let b = ''; for (let i = 0; i < cap; i++) b += '<i style="display:block;width:12px;height:12px;border-radius:3px;border:2px solid ' + (i < u ? '#ffd23a;background:linear-gradient(#ffe98a,#e0a020);box-shadow:0 0 6px #ffd23a88' : '#4f6d5a;background:#0a110d') + '"></i>';
@@ -5027,8 +5027,8 @@
       const d = a - b, col = d > 0 ? '#7dff8f' : d < 0 ? '#ff7a6a' : '#9ab';
       rows += '<tr><td style="text-align:left">' + lab + '</td><td>' + (old ? b : '-') + '</td><td><b>' + a + '</b></td><td style="color:' + col + ';font-weight:700">' + (d > 0 ? '+' : '') + d + '</td></tr>';
     }
-    $('inspectBox').innerHTML = '<h2>' + (inspList.length > 1 ? '<button class="act" data-ic="-1" style="float:left">&#9664;</button><button class="act" data-ic="1" style="float:right">&#9654;</button>' : '') + sl.toUpperCase() + (inspList.length > 1 ? '<div class="dim" style="font-size:12px;letter-spacing:1px">ITEM ' + (inspIdx + 1) + ' OF ' + inspList.length + '</div>' : '') + '</h2><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">' + card(old, 'EQUIPPED') + (inspList.length > 1 ? '<div data-ic="1" title="Next item" style="cursor:pointer;flex:1;min-width:150px;display:flex">' : '<div style="flex:1;min-width:150px;display:flex">') + card(g, inspSrc === 'shop' ? 'IN THE SHOP' : inspSrc === 'bag' ? 'IN YOUR BAG' : inspSrc === 'stash' ? 'IN YOUR STASH' : 'ON THE GROUND') + '</div></div>' +
-      '<table class="gtab"><tr class="dim"><th style="text-align:left"></th><th>Now</th><th>This</th><th>Change</th></tr>' + rows + '</table>' +
+    $('inspectBox').innerHTML = '<h2>' + (inspList.length > 1 ? '<button class="act" data-ic="-1" style="float:left">&#9664;</button><button class="act" data-ic="1" style="float:right">&#9654;</button>' : '') + sl.toUpperCase() + (inspList.length > 1 ? '<div class="dim" style="font-size:12px;letter-spacing:1px">ITEM ' + (inspIdx + 1) + ' OF ' + inspList.length + '</div>' : '') + '</h2><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">' + (worn ? '<div' + (inspList.length > 1 ? ' data-ic="1" style="cursor:pointer;' : ' style="') + 'min-width:240px;max-width:340px;flex:1;display:flex">' + card(g, 'EQUIPPED') + '</div></div>' : card(old, 'EQUIPPED') + (inspList.length > 1 ? '<div data-ic="1" title="Next item" style="cursor:pointer;flex:1;min-width:150px;display:flex">' : '<div style="flex:1;min-width:150px;display:flex">') + card(g, inspSrc === 'shop' ? 'IN THE SHOP' : inspSrc === 'bag' ? 'IN YOUR BAG' : inspSrc === 'stash' ? 'IN YOUR STASH' : 'ON THE GROUND') + '</div></div>' +
+      '<table class="gtab"><tr class="dim"><th style="text-align:left"></th><th>Now</th><th>This</th><th>Change</th></tr>' + rows + '</table>') +
       (canEq ? '<button class="act hot" data-ieq="1" style="margin-top:10px;font-size:16px">Equip ' + g.name + (gpower(g) > gpower(old) ? ' &#9650;' : '') + '</button>' : '') + (canEq && inTile ? ' <button class="act" data-icarry="1" style="margin-top:10px">Carry it<small>2 bag slots</small></button>' : '') + '<div class="dim" style="margin-top:8px;font-size:12px">' + (inspList.length > 1 ? 'Click the item, the arrows, or press Left / Right to flip through. ' : '') + 'Click outside or press Esc to close</div>';
     $('inspect').style.display = 'flex'; $('inspect').style.zIndex = 13; inspectOpen = true;
   }
