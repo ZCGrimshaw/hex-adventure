@@ -1069,7 +1069,7 @@
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 132;
+  const BUILD = 133;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -4995,6 +4995,14 @@
   // right-click gear lying on a tile: big picture plus a comparison with what you wear
   const STATS = [['atk','Attack'],['def','Defense'],['hp','HP'],['mp','MP'],['crit','Crit %'],['flee','Flee %']];
   let inspList = [], inspIdx = 0;
+  function maxOut(it) {   // plating/sharpening + blacksmith reforges + obsidian tempering, all filled
+    const cap = upCap(), mx = Object.assign({}, it), [st, amt] = smithStat(it), wpn = it.slot === 'weapon', ring = it.slot === 'ring';
+    const pl = ring ? 0 : Math.max(0, cap - (wpn ? it.sharp || 0 : it.plate || 0)), up = Math.max(0, cap - (it.up || 0)), ob = wpn ? Math.max(0, 3 - (it.obs || 0)) : 0;
+    if (wpn) mx.atk = (mx.atk || 0) + pl + ob * 2; else if (!ring) mx.def = (mx.def || 0) + pl;
+    mx[st] = (mx[st] || 0) + up * amt;
+    const txt = STATS.filter(([k]) => mx[k]).map(([k]) => ({ atk: 'ATK', def: 'DEF', hp: 'HP', mp: 'MP', crit: 'CRIT', flee: 'FLEE' })[k] + ' +' + mx[k] + (k === 'crit' || k === 'flee' ? '%' : '')).join(', ');
+    return { mx, full: !pl && !up && !ob, txt };
+  }
   function inspectGear(g, list, src) {
     inspSrc = src || '';
     inspList = list && list.length ? list : [g]; inspIdx = Math.max(0, inspList.indexOf(g));
@@ -5004,14 +5012,12 @@
     // blacksmith reforges: a stack of bars beside the icon that fills from the bottom
     const rbars = (it) => { const cap = Math.max(upCap(), it.up || 0), u = it.up || 0; let b = ''; for (let i = 0; i < cap; i++) b += '<i style="display:block;width:12px;height:12px;border-radius:3px;border:2px solid ' + (i < u ? '#ffd23a;background:linear-gradient(#ffe98a,#e0a020);box-shadow:0 0 6px #ffd23a88' : '#4f6d5a;background:#0a110d') + '"></i>';
       return '<div title="Blacksmith reforges: ' + u + ' of ' + cap + '. Each filled bar is +1 from a blacksmith" style="display:flex;flex-direction:column-reverse;gap:3px;justify-content:center">' + b + '</div>'; };
-    const extra = (it) => { const cap = Math.max(upCap(), 0), sl = slotFor(it); if (sl === 'ring1' || sl === 'ring2' || it.slot === 'ring') return '';
-      const wpn = sl === 'weapon', n = wpn ? it.sharp || 0 : it.plate || 0; let s2 = ''; for (let i = 0; i < Math.max(cap, n); i++) s2 += '<i class="pip' + (i < n ? ' on' : '') + '"></i>';
-      // what this piece would be with every slot filled
-      const mx = Object.assign({}, it), [st, amt] = smithStat(it); if (wpn) mx.atk = (mx.atk || 0) + Math.max(0, cap - n); else mx.def = (mx.def || 0) + Math.max(0, cap - n);
-      mx[st] = (mx[st] || 0) + Math.max(0, upCap() - (it.up || 0)) * amt; const full = n >= cap && (it.up || 0) >= upCap();
-      const ms = STATS.filter(([k]) => mx[k]).map(([k]) => ({ atk: 'ATK', def: 'DEF', hp: 'HP', mp: 'MP', crit: 'CRIT', flee: 'FLEE' })[k] + ' +' + mx[k]).join(', ');
-      return '<div class="dim" style="font-size:10px;letter-spacing:1px;margin-top:4px">' + (wpn ? 'SHARPENED WITH STONE' : 'PLATED WITH IRON') + '</div><div class="pips" title="Each gold diamond is one ' + (wpn ? 'stone used to sharpen it' : 'iron used to plate it') + '">' + s2 + '</div>' +
-        '<div style="font-size:11px;margin-top:3px;color:' + (full ? '#ffd23a' : '#9fd8ff') + '">' + (full ? 'Fully upgraded' : 'Maxed out: ' + ms) + '</div>'; };
+    const extra = (it) => { const cap = upCap(), ring = it.slot === 'ring', wpn = it.slot === 'weapon', n = wpn ? it.sharp || 0 : it.plate || 0; let h = '';
+      if (!ring) { let s2 = ''; for (let i = 0; i < Math.max(cap, n); i++) s2 += '<i class="pip' + (i < n ? ' on' : '') + '"></i>';
+        h += '<div class="dim" style="font-size:10px;letter-spacing:1px;margin-top:4px">' + (wpn ? 'SHARPENED WITH STONE' : 'PLATED WITH IRON') + '</div><div class="pips" title="Each gold diamond is one ' + (wpn ? 'stone used to sharpen it' : 'iron used to plate it') + '">' + s2 + '</div>'; }
+      if (wpn) h += '<div class="dim" style="font-size:10px;margin-top:2px">Obsidian tempering ' + (it.obs || 0) + ' / 3</div>';
+      const { full, txt } = maxOut(it);
+      return h + '<div style="font-size:11px;margin-top:3px;color:' + (full ? '#ffd23a' : '#9fd8ff') + '">' + (full ? 'Fully upgraded' : 'Maxed out: ' + txt) + '</div>'; };
     const card = (it, title) => '<div class="gc' + (it ? '' : ' none') + '"><div class="gt">' + title + '</div>' +
       (it ? '<div style="display:flex;gap:8px;align-items:center;justify-content:center"><div style="width:12px"></div><div class="gi" style="border-color:' + it.col + ';box-shadow:0 0 12px ' + it.col + '66;margin:0"><img src="' + gearIconURL(it) + '"></div>' + rbars(it) + '</div><div class="gn" style="color:' + it.col + '">' + it.name + '</div><div class="dim" style="font-size:12px">' + (it.tier != null && typeof TIERN !== 'undefined' && TIERN[it.tier] ? TIERN[it.tier] + ' ' : '') + (SLOTS.find(x => x[0] === slotFor(it)) || ['', ''])[1] + '</div>' + pips(it) + extra(it) + '<div class="gd">' + gearDesc(it) + '</div>'
         : '<div class="dim" style="height:150px;display:flex;align-items:center;justify-content:center">Nothing equipped</div>') + '</div>';
@@ -5040,6 +5046,7 @@
       if (it.obs) li += '<div style="color:#c890ff">Obsidian tempered ' + it.obs + ' / 3</div>';
       if (it.set === 'obsidian') li += '<div style="color:#c890ff">Obsidian Set piece</div>';
       if (it.asc) li += '<div style="color:#ffe14a">Ascended ' + it.asc + '</div>';
+      { const mo = maxOut(it); li += '<div style="margin-top:4px;color:' + (mo.full ? '#ffd23a' : '#9fd8ff') + '">' + (mo.full ? 'Fully upgraded' : 'Maxed out: ' + mo.txt) + '</div>'; }
       return '<div class="gc" data-ev="' + sl + '" style="cursor:pointer;min-height:200px;text-align:left"><div class="gt" style="text-align:center">' + lab + '</div><div class="gi" style="margin:4px auto;border-color:' + it.col + ';box-shadow:0 0 10px ' + it.col + '66"><img src="' + gearIconURL(it) + '"></div>' +
         '<div class="gn" style="text-align:center;color:' + it.col + '">' + it.name + '</div><div class="dim" style="text-align:center;font-size:11px;margin-bottom:6px">Tier ' + (it.tier || 1) + ' &middot; power ' + Math.round(gpower(it)) + '</div><div style="font-size:12px;line-height:1.55">' + li + '</div></div>'; };
     const sc = setCount(), tot = (k) => Object.values(P.eq).reduce((a, g) => a + (g && g[k] || 0), 0);
