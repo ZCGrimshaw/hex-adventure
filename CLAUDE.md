@@ -12,3 +12,6 @@ Online Hall of Greats uses the `harvestworks` Supabase project: table `hx_runs`,
 ## Never break saves
 Runs autosave to IndexedDB (`hexworld3` / `kv` / `run`) until the run ends (3rd skull). Any new field on `P`, `S` or `stats`
 must get a default in `migrate()` so older saves keep loading. Do not rename or remove saved fields.
+
+## Usage counter
+The Zero Crunch anonymous usage counter `<script>` (calls `zc_ping`, app id `hex-adventure`) must stay as the last script at the bottom of `index.html`, just before `</body>`. Keep it when editing or rebuilding the file.
