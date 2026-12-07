@@ -1069,7 +1069,7 @@
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 135;
+  const BUILD = 136;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -1780,7 +1780,7 @@
     if (S.cave) return caveReveal(q, r, quiet);
     if (mistCap()) { if (!quiet) toast('A dark mist blocks the way. Defeat ' + S.boss.m.name + ' to push further'); return null; }
     const t = genTile(q, r);
-    tiles.set(key(q, r), t); S.revealed++; eggTick(); if (!S.cave) { const eq = Object.values(P.eq).filter(Boolean).length; if (eq > (S.eqN || 0)) S.gearDry = 0; else S.gearDry = (S.gearDry || 0) + 1; S.eqN = eq; }
+    tiles.set(key(q, r), t); S.revealed++; eggTick(); if (P.hire) P.hire.left--;   // hired help is paid per tile revealed, not per step if (!S.cave) { const eq = Object.values(P.eq).filter(Boolean).length; if (eq > (S.eqN || 0)) S.gearDry = 0; else S.gearDry = (S.gearDry || 0) + 1; S.eqN = eq; }
     if (S.revealed % 100 === 0 && S.revealed / 100 > (S.miles || 0)) { S.miles = S.revealed / 100; if (S.miles <= 5) cheer('mile', S.revealed + ' tiles explored!', ['A milestone few adventurers ever reach', 'Gear can now be reforged, sharpened and plated up to +' + upCap()], '&#127942;'); }
     if (S.revealed === SEE_AT) { cheer('see', 'You can now make seeing stones!', ['Craft one from a crystal and a stone', 'Throw it up to ' + SEE_R + ' hexes away and the land around it is revealed'], '&#128065;'); toast('Seeing stones unlocked! Craft one (a crystal and a stone) and throw it to reveal hexes'); }
     if (S.revealed % 2 === 0) P.mp = Math.min(maxMP(), P.mp + 1 + sk('flow'));
@@ -3117,7 +3117,7 @@
   function finishStep() {
     const mv = guy.mv; guy.prev = mv.from; if (pet && pet.stay) { const [sq, sr2] = pet.stay.split(',').map(Number); pet.q = sq; pet.r = sr2; } else if (pet) { pet.q = mv.from.q; pet.r = mv.from.r; }
     guy.q = mv.to.q; guy.r = mv.to.r; const w = toWorld(guy.q, guy.r); guy.x = w.x; guy.y = w.y; guy.mv = null;
-    stats.steps++; if (P.hire) P.hire.left--; if (P.charm && --P.charm.left <= 0) { toast('The charm fades and ' + P.charm.name + ' wanders off.'); P.charm = null; hudDirty = true; } petHunger(); stepHazards(); { const ct = curTile(); if (ct && (ct.type === 'bog' || ct.type === 'waste')) crossCost(ct); } poisonTick(); chestAge();
+    stats.steps++; if (P.charm && --P.charm.left <= 0) { toast('The charm fades and ' + P.charm.name + ' wanders off.'); P.charm = null; hudDirty = true; } petHunger(); stepHazards(); { const ct = curTile(); if (ct && (ct.type === 'bog' || ct.type === 'waste')) crossCost(ct); } poisonTick(); chestAge();
     if (P.tt > 0 && P.bag.includes('ttorch')) { P.tt--; if (P.tt <= 0) { P.bag.splice(P.bag.indexOf('ttorch'), 1); toast('Your burning torch sputters out'); } else if (P.tt <= 2) toast('Your burning torch is nearly out (' + P.tt + ' tile' + (P.tt > 1 ? 's' : '') + ' left)'); }
     onEnter(curTile()); { const ct = curTile(); if (ct && ct.type === 'runestone') readStone(ct); if (ct && ct.type === 'plate') plateCheck(); }
     if (pet && pet.stay) { const [sq, sr2] = pet.stay.split(',').map(Number); if (S.cave || hd(sq - guy.q, sr2 - guy.r) > 14) { pet.stay = null; toast(petName() + ' got lonely and came running back'); } }
