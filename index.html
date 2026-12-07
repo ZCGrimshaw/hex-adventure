@@ -1073,7 +1073,7 @@
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 144;
+  const BUILD = 145;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -1860,6 +1860,7 @@
   function cheerTick() {
     if (cheerOpen || !cheerQ.length || B || S.state !== 'play' || shopOpen || smithOpen || stashOpen || craftOpen || bookOpen || menuOpen || hallOpen || skillsOpen || inspectOpen) return;
     const c = cheerQ.shift(); cheerOpen = true; cheerAt = c.at;
+    try { const L = S.log || (S.log = []); L.push({ s: stats.steps | 0, t: S.revealed | 0, m: plainTxt(c.title), b: { i: c.icon, l: c.lines.map(String), n: c.note ? 1 : 0 } }); if (L.length > 400) L.splice(0, L.length - 400); } catch (e) {}
     const cm = $('cheer'); cm.style.background = c.note ? 'transparent' : ''; cm.style.alignItems = c.note ? 'flex-start' : ''; cm.style.paddingTop = c.note ? '12px' : '';
     $('cheerBox').style.borderColor = c.note ? '#7ad0ff' : '#ffd23a'; $('cheerBox').style.width = c.note ? 'min(560px,94vw)' : 'min(520px,94vw)';
     $('cheerBox').innerHTML = (c.op ? '<div class="cheerOp">' + c.op + '</div>' : '<div class="cheerOp" style="color:#7ad0ff">' + (c.kind === 'boss1' ? 'A word of warning' : 'Field notes') + '</div>') +
@@ -6132,7 +6133,8 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
     if (menuTab === 'log') {
       const L = (S.log || []).slice().reverse();
       h += '<div class="note" style="margin:0 0 8px;text-align:left">Everything the game has told you this run, newest first. Steps is how far you had walked at the time.</div><div style="text-align:left;font-size:13px;max-height:52vh;overflow-y:auto;border:1px solid #2b3d31;border-radius:6px;background:#06100a">' +
-        (L.length ? L.map(e => '<div style="display:flex;gap:10px;padding:5px 8px;border-bottom:1px solid #1c2a21"><span style="flex:none;width:76px;color:#8fa898;font-size:11px;padding-top:1px">step ' + e.s + '</span><span style="flex:1">' + esc(e.m) + '</span></div>').join('') : '<div style="padding:10px;color:#8fa898">Nothing yet. Messages will collect here as you play.</div>') + '</div>';
+        (L.length ? L.map(e => e.b ? '<details style="padding:5px 8px;border-bottom:1px solid #1c2a21;background:' + (e.b.n ? '#08202a' : '#221c06') + '"><summary style="cursor:pointer;display:flex;gap:10px;list-style:none"><span style="flex:none;width:76px;color:#8fa898;font-size:11px;padding-top:1px">step ' + e.s + '</span><span style="flex:1;color:' + (e.b.n ? '#9ae0ff' : '#ffd23a') + '">' + e.b.i + ' <b>' + esc(e.m) + '</b> <span style="color:#8fa898;font-size:11px">(' + (e.b.n ? 'field notes' : 'banner') + ', click to see)</span></span></summary><ul class="cheerL" style="margin:6px 0 2px 86px;text-align:left">' + e.b.l.map(l => '<li>' + l + '</li>').join('') + '</ul></details>'
+          : '<div style="display:flex;gap:10px;padding:5px 8px;border-bottom:1px solid #1c2a21"><span style="flex:none;width:76px;color:#8fa898;font-size:11px;padding-top:1px">step ' + e.s + '</span><span style="flex:1">' + esc(e.m) + '</span></div>').join('') : '<div style="padding:10px;color:#8fa898">Nothing yet. Messages will collect here as you play.</div>') + '</div>';
     } else if (menuTab === 'guide') h += '<div style="text-align:left;font-size:14px">' + guideHTML() + '</div>';
     else if (menuTab === 'lore') h += '<div style="text-align:left;font-size:14px;max-height:60vh;overflow-y:auto">' + loreHTML() + '</div>';
     else if (menuTab === 'pause') {
