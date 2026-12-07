@@ -1069,7 +1069,7 @@
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 136;
+  const BUILD = 137;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -2880,6 +2880,7 @@
     if (pet && m.hp > 0) B.petT = gt;
     if (pet && m.hp > 0) blog('Your ' + petName() + ' swipes for ' + hitMon(petAtk() * (.8 + .4 * rnd()) - mdef(m) * .5, '#ffd0a0') + '.');
     if (P.charm && m.hp > 0) blog(P.charm.name + ' attacks for ' + hitMon(P.charm.atk * (.8 + .4 * rnd()) - mdef(m) * .5, '#ff9ac8') + '.');
+    if (P.hire && m.hp > 0) B.hireT = gt;
     if (P.hire && m.hp > 0) blog(P.hire.name + ' strikes for ' + hitMon(P.hire.atk * (.8 + .4 * rnd()) - mdef(m) * .5, '#ffe0a0') + '.');
     B.menu = 'main';
     if (m.hp <= 0) return winBattle();
@@ -4949,6 +4950,12 @@
       softShadow(px0, hy0 + bobH + 5, 9, .5); lpFeet(pb, px0, py0, true);
       if (pt > .18 && pt < .5) { const a = 1 - (pt - .18) / .32; G.save(); G.globalAlpha = a; G.lineCap = 'round'; G.lineWidth = 2.2; G.strokeStyle = '#ffffff'; G.shadowColor = '#ffb06a'; G.shadowBlur = 8;
         for (let i = 0; i < 3; i++) { const ox = mx - 10 + i * 6, oy = my - 30; G.beginPath(); G.moveTo(ox, oy); G.lineTo(ox + 9, oy + 16); G.stroke(); } G.restore(); bglow(mx, my - 22, 18, '#ffb06a', .35 * a); }
+    } catch (er) { drawErr(er); }
+    if (P.hire) try {   // hired help stands in front of you and charges in to strike
+      const hcT = texNow('HUB|' + P.hire.cls, (mm) => { const s2 = humanSpec(P.hire.cls, 0); s2.f = 1.05; return lpRender(s2, mm); }, bM), ht = B.hireT ? gt - B.hireT - .55 : -1, hl = ht > 0 && ht < .6 ? Math.sin(ht / .6 * Math.PI) : 0;
+      const hx2 = 64 + hl * (mx - 78), hy2 = hy0 + bobH + 9 - (hl > 0 ? Math.abs(Math.sin(ht / .6 * Math.PI)) * 4 : 0);
+      softShadow(hx2, hy0 + bobH + 9, 8, .5); lpFeet(hcT, hx2, hy2, false, 1, 1 + Math.sin(gt * 2.4 + 1) * .01);
+      if (ht > .22 && ht < .5) { const a = 1 - (ht - .22) / .28; G.save(); G.globalAlpha = a; G.strokeStyle = '#ffe0a0'; G.lineWidth = 2.6; G.lineCap = 'round'; G.shadowColor = '#ffd23a'; G.shadowBlur = 8; G.beginPath(); G.arc(mx - 4, my - 20, 14, -2.4, -.4); G.stroke(); G.restore(); bglow(mx, my - 20, 18, '#ffd23a', .3 * a); }
     } catch (er) { drawErr(er); }
     const hc = heroLP(0, 1.15), hx = hx0 + lunge('p') + shk(B.hitP), hy = hy0 + bobH + 2;
     softShadow(hx, hy, 9, .55);
