@@ -1069,7 +1069,7 @@
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 137;
+  const BUILD = 138;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -5051,6 +5051,11 @@
   }
   let inspectOpen = false, inspSrc = '';
   // everything you are wearing, side by side, with all the details
+  // upgrade markers for the equipment window: gold diamonds for plating / sharpening, a stack of bars for blacksmith reforges
+  const eqPips = (it) => { if (it.slot === 'ring') return ''; const w = it.slot === 'weapon', n = w ? it.sharp || 0 : it.plate || 0; let p = ''; for (let i = 0; i < Math.max(upCap(), n); i++) p += '<i class="pip' + (i < n ? ' on' : '') + '"></i>';
+    return '<div style="text-align:center;margin-bottom:6px"><div class="dim" style="font-size:10px;letter-spacing:1px">' + (w ? 'SHARPENED WITH STONE' : 'PLATED WITH IRON') + '</div><div class="pips">' + p + '</div></div>'; };
+  const eqBars = (it) => { const cap = Math.max(upCap(), it.up || 0), u = it.up || 0; let b = ''; for (let i = 0; i < cap; i++) b += '<i style="display:block;width:12px;height:12px;border-radius:3px;border:2px solid ' + (i < u ? '#ffd23a;background:linear-gradient(#ffe98a,#e0a020);box-shadow:0 0 6px #ffd23a88' : '#4f6d5a;background:#0a110d') + '"></i>';
+    return '<div title="Blacksmith reforges: ' + u + ' of ' + cap + '" style="display:flex;flex-direction:column-reverse;gap:3px;justify-content:center">' + b + '</div>'; };
   function openEquipView() {
     if (B || S.state !== 'play') return;
     const card = (sl, lab) => { const it = P.eq[sl]; if (!it) return '<div class="gc none" style="min-height:200px"><div class="gt">' + lab + '</div><div class="dim" style="margin-top:60px">Empty</div></div>';
@@ -5064,8 +5069,8 @@
       if (it.set === 'obsidian') li += '<div style="color:#c890ff">Obsidian Set piece</div>';
       if (it.asc) li += '<div style="color:#ffe14a">Ascended ' + it.asc + '</div>';
       { const mo = maxOut(it); li += '<div style="margin-top:4px;color:' + (mo.full ? '#ffd23a' : '#9fd8ff') + '">' + (mo.full ? 'Fully upgraded' : 'Maxed out: ' + mo.txt) + '</div>'; }
-      return '<div class="gc" data-ev="' + sl + '" style="cursor:pointer;min-height:200px;text-align:left"><div class="gt" style="text-align:center">' + lab + '</div><div class="gi" style="margin:4px auto;border-color:' + it.col + ';box-shadow:0 0 10px ' + it.col + '66"><img src="' + gearIconURL(it) + '"></div>' +
-        '<div class="gn" style="text-align:center;color:' + it.col + '">' + it.name + '</div><div class="dim" style="text-align:center;font-size:11px;margin-bottom:6px">Tier ' + (it.tier || 1) + ' &middot; power ' + Math.round(gpower(it)) + '</div><div style="font-size:12px;line-height:1.55">' + li + '</div></div>'; };
+      return '<div class="gc" data-ev="' + sl + '" style="cursor:pointer;min-height:200px;text-align:left"><div class="gt" style="text-align:center">' + lab + '</div><div style="display:flex;gap:8px;align-items:center;justify-content:center;margin:4px 0"><div style="width:12px"></div><div class="gi" style="margin:0;border-color:' + it.col + ';box-shadow:0 0 10px ' + it.col + '66"><img src="' + gearIconURL(it) + '"></div>' + eqBars(it) + '</div>' +
+        '<div class="gn" style="text-align:center;color:' + it.col + '">' + it.name + '</div><div class="dim" style="text-align:center;font-size:11px;margin-bottom:6px">Tier ' + (it.tier || 1) + ' &middot; power ' + Math.round(gpower(it)) + '</div>' + eqPips(it) + '<div style="font-size:12px;line-height:1.55">' + li + '</div></div>'; };
     const sc = setCount(), tot = (k) => Object.values(P.eq).reduce((a, g) => a + (g && g[k] || 0), 0);
     let h = '<h2 style="letter-spacing:3px">YOUR EQUIPMENT</h2><div style="display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin-bottom:10px;font-size:14px">' +
       '<span>Attack <b style="color:#ffd23a">' + pAtk() + '</b></span><span>Defense <b style="color:#9fd8ff">' + pDef() + '</b></span><span>Max HP <b style="color:#ff8a8a">' + maxHP() + '</b></span><span>Max MP <b style="color:#8ab0ff">' + maxMP() + '</b></span>' +
