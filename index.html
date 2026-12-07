@@ -1073,7 +1073,7 @@
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 143;
+  const BUILD = 144;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -1975,7 +1975,7 @@
     for (let i = 0; i < t.loot.length; i++) {
       const it = t.loot[i];
       if (it.kind === 'item') { if (giveItem(it.id)) { got.push(ITEMS[it.id].name); t.loot.splice(i--, 1); } }
-      else if (!it.dropped) { const s = it.slot, clash = (s === 'shield' && P.eq.weapon && P.eq.weapon.th) || (s === 'weapon' && it.th && P.eq.shield); if (!clash && (s === 'ring' ? (!P.eq.ring1 || !P.eq.ring2) : !P.eq[s])) { got.push(it.name); equipFrom(t, i--); } }
+      else { const s = it.slot, clash = (s === 'shield' && P.eq.weapon && P.eq.weapon.th) || (s === 'weapon' && it.th && P.eq.shield); if (!clash && (s === 'ring' ? (!P.eq.ring1 || !P.eq.ring2) : !P.eq[s])) { got.push(it.name); equipFrom(t, i--); } }
     }
     if (t.graveXp) { const x = t.graveXp; t.graveXp = 0; gainXp(x); got.push(x + ' lost XP'); }
     if (t.grave && !t.loot.length) t.grave = false;
@@ -2084,7 +2084,7 @@
   function autoEquip(t) {
     if (!autoEq || !t || !t.loot || B) return; let any = true, n = 0;
     while (any && n < 9) { any = false; n++;
-      for (let i = 0; i < t.loot.length; i++) { const g = t.loot[i]; if (g.kind !== 'gear' || (g.dropped && !t.grave)) continue; const sl = slotFor(g); if (gpower(g) > gpower(P.eq[sl])) { equipFrom(t, i); toast('Auto-equipped ' + g.name); any = true; break; } } }
+      for (let i = 0; i < t.loot.length; i++) { const g = t.loot[i]; if (g.kind !== 'gear') continue;   // gear is always auto-equipped when it is better, even if you dropped it; the dropped rule is only for consumables const sl = slotFor(g); if (gpower(g) > gpower(P.eq[sl])) { equipFrom(t, i); toast('Auto-equipped ' + g.name); any = true; break; } } }
     if (!t.loot.length) t.grave = false;
   }
   function onEnter(t) {
