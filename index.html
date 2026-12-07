@@ -89,6 +89,7 @@
   #bBtns { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
   #bBtns .act { min-width:96px; }
   #talk .bx { width:min(760px,97vw); }
+  #eqvBox .gi { width:88px; height:88px; } #eqvBox .gi img { width:76px; height:76px; } #eqvBox .gc { min-height:0 !important; padding:6px; }
   #tc { width:100%; max-width:max(260px, calc((100vh / var(--uz, 1) - 380px) * 1.9)); margin:0 auto; aspect-ratio:160/84; border:2px solid #000; border-radius:6px; display:block; background:#000; }
   #tBody { max-height:46vh; overflow:auto; margin-top:4px; text-align:left; }
   #tBody .say { background:#050a07; border:1px solid #33463a; border-radius:5px; padding:8px 10px; margin:4px 0 8px; font-size:14px; line-height:1.4; font-style:italic; }
@@ -272,7 +273,7 @@
 </div></div>
 <div id="pz" class="modal"><div class="bx" id="pzBox" style="width:min(560px,96vw);border-color:#c8a0ff"></div></div>
 <div id="boot" style="position:fixed;inset:0;z-index:100000;background:#05040c;display:flex;align-items:center;justify-content:center;color:#9ae8ff;font:600 16px sans-serif;letter-spacing:2px">LOADING...</div>
-<div id="legacy" class="modal"><div class="bx" id="legBox" style="width:min(640px,96vw);max-height:92vh;overflow:auto;border-color:#ffd23a"></div></div>
+<div id="legacy" class="modal"><div class="bx" id="legBox" style="width:min(640px,96vw);overflow:auto;border-color:#ffd23a"></div></div>
 <div id="awaken" class="modal"></div>
 <div id="gmenu" class="modal"><div class="bx" id="menuBox" style="width:min(760px,96vw)"></div></div>
 <div id="spellbook" class="modal"><div class="bx" id="bookBox" style="width:min(560px,95vw)"></div></div>
@@ -288,7 +289,7 @@
 <div id="plate" class="modal"><div class="bx" id="plateBox" style="width:min(680px,95vw);border-color:#c8d0e0"></div></div>
 <div id="smith" class="modal"><div class="bx" id="smithBox" style="width:min(640px,95vw);border-color:#ff9a3a"></div></div>
 <div id="shop" class="modal"><div class="bx" id="shopBox" style="width:min(940px,96vw);border-color:#ffd23a"></div></div>
-<div id="eqv" class="modal"><div class="bx" id="eqvBox" style="width:min(1060px,96vw);max-height:92vh;overflow:auto"></div></div>
+<div id="eqv" class="modal"><div class="bx" id="eqvBox" style="width:min(1060px,96vw);overflow:auto"></div></div>
 <div id="inspect" class="modal"><div class="bx" id="inspectBox" style="width:min(520px,95vw);text-align:center"></div></div>
 <div id="stash" class="modal"><div class="bx" id="stashBox"></div></div>
 <div id="skills" class="modal"><div class="bx" id="skillsBox" style="width:min(860px,96vw)"></div></div>
@@ -1069,7 +1070,7 @@
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 138;
+  const BUILD = 139;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -1316,8 +1317,9 @@
     else if (far && !S.cave && d >= (S.nextCastle || 1e9) && d - S.lastShrine >= 3) { type = 'castle'; S.nextCastle = d + ri(110, 160); }
     else if (far && !S.cave && d >= S.nextShop && d - S.lastShrine >= 3) { type = 'town'; S.nextShop = d + ri(40, 60); }
     else if (far && unlocked('hire') && d >= (S.nextHire || 1e9) && d >= 14 && d - S.lastShrine >= 3) { type = 'hireling'; S.nextHire = d + ri(75, 120); }
-    else if (far && !S.cave && S.quest && S.quest.type === 'egg' && !S.quest.nest && d >= S.quest.at) { type = 'dnest'; S.quest.nest = 1; }
+    else if (far && !S.cave && S.quest && S.quest.type === 'egg' && !S.quest.nest && d >= S.quest.at && qDirOk({ q, r })) { type = 'dnest'; S.quest.nest = 1; }
     else if (!S.cave && d < 150 && (S.gearDry || 0) >= 14 && ['shield', 'chest', 'legs', 'helmet', 'boots'].some(k => !P.eq[k])) { type = 'gear'; S.gearDry = 0; }   // bad-luck protection for new players
+    else if (far && !S.cave && S.quest && S.quest.type === 'cave' && !S.quest.placed && d >= (S.quest.start || 0) + 6 && qDirOk({ q, r })) { type = 'cave'; S.quest.placed = 1; t.qcave = 1; }
     else if (d === 2 && !P.eq.weapon) { type = 'gear'; t.loot.push(makeGear(0, 0, 'weapon')); }
     else if (d === 8 && !Object.keys(P.spells).length) type = 'rune';
     else if (!S.caveSeen && d >= S.firstCave) type = 'cave';
@@ -1408,7 +1410,7 @@
       const d = S.revealed + (realm ? 25 : 12);
       c = { entrance: { q: t.q, r: t.r }, saved: { tiles, mons }, d, n: 0, max: realm ? ri(26, 38) : ri(22, 34), guardAt: 0, guard: null, petHomes: [], braced: 0, realm: !!realm };
       c.guardAt = ri(10, c.max - 6); S.cave = c; stats.caves++;
-      if (!realm && S.quest && S.quest.type === 'cave' && !S.quest.assigned) { S.quest.assigned = true; c.qname = S.quest.name; later(() => toast('This is ' + c.qname + '! Find and defeat whatever rules here.'), 600); }
+      if (!realm && S.quest && S.quest.type === 'cave' && !S.quest.assigned && (t.qcave || !S.quest.dir || S.revealed > (S.quest.start || 0) + 70)) { S.quest.assigned = true; c.qname = S.quest.name; later(() => toast('This is ' + c.qname + '! Find and defeat whatever rules here.'), 600); }
       if (!realm && !S.firstCaveDone) { S.firstCaveDone = true; c.easy = true; c.gemAt = ri(4, Math.max(5, c.guardAt - 2)); }
       tiles = new Map(); mons = new Map(); particles = [];
       tiles.set(key(0, 0), { q: 0, r: 0, type: 'caveexit', born: gt, phase: 0, loot: [], cave: true, realm: !!realm });
@@ -1589,8 +1591,12 @@
     const h = Math.min(q.need, S.revealed - q.start); return [h, q.need, h >= q.need];
   }
   const takeItems = (id, n) => { for (let i = 0; i < n; i++) { const b = P.bag.indexOf(id); if (b >= 0) P.bag.splice(b, 1); else { const k = S.stash.indexOf(id); if (k >= 0) S.stash.splice(k, 1); } } };
+  // the king says which way to go: the quest target only turns up in that quarter of the map, seen from his castle
+  function qDirOk(t) { const q = S.quest; if (!q || !q.dir || !q.from) return true; if (S.revealed > (q.at || q.start || 0) + 70) return true;   // never lock a quest forever
+    if (hd(t.q - q.from.q, t.r - q.from.r) < 4) return false; const a = toWorld(q.from.q, q.from.r), b = toWorld(t.q, t.r), dx = b.x - a.x, dy = b.y - a.y;
+    return q.dir === 'north' ? -dy >= Math.abs(dx) * .8 : q.dir === 'south' ? dy >= Math.abs(dx) * .8 : q.dir === 'east' ? dx >= Math.abs(dy) * .8 : -dx >= Math.abs(dy) * .8; }
   function questReveal(t) {   // the named beast shows itself
-    const q = S.quest; if (!q || q.type !== 'slay' || q.spawned || S.cave || S.revealed < q.at || blocked(t) || monAt(t.q, t.r) || SPECIAL[t.type]) return;
+    const q = S.quest; if (!q || q.type !== 'slay' || q.spawned || S.cave || S.revealed < q.at || !qDirOk(t) || blocked(t) || monAt(t.q, t.r) || SPECIAL[t.type]) return;
     const base = MON.find(m => m.n === q.base) || MON[3], m = makeMonster(curD() + 12, { base, elite: true, lv: 2 });
     if (q.el) { m.el = q.el; m.base = Object.assign({}, base, { c: [mixHex(base.c[0], ELS[q.el].c[0], .62), mixHex(base.c[1], ELS[q.el].c[1], .5)], el: q.el }); }
     m.name = q.name; m.quest = true; m.maxHp = Math.round(m.maxHp * 1.6); m.hp = m.maxHp; m.roam = false; m.xp = Math.round(m.xp * 1.5);
@@ -1600,7 +1606,7 @@
     const q = S.quest, ruler = t.ruler || (t.ruler = RULER());
     let h = '';
     if (q) {
-      const [hv, nd, done] = questProg(q);
+      const [hv, nd, done] = questProg(q); if (q.dir && !done) h += say('"Remember: ride ' + q.dir + ' from here."');
       h += '<div class="rec" style="align-items:center;border-color:' + (done ? '#7dff8f' : '#ffd23a') + '"><span style="font-size:26px;width:40px;text-align:center">&#128220;</span><span class="grow"><b style="color:#ffe9a0">' + q.title + '</b><br><span style="font-size:13px;font-style:italic">' + q.text + '</span><br><span style="font-size:13px">' + q.how + '</span><br><span style="font-size:13px;color:' + (done ? '#7dff8f' : '#ffd23a') + '">' + (done ? 'Done! Claim your reward' : 'Progress: ' + hv + ' / ' + nd) + '</span></span></div>';
       h += '<div class="note" style="margin:4px 0 8px">Reward: ' + q.gold + ' gold, a piece of royal gear' + (q.sp ? ', +1 skill point' : '') + (q.gem ? ', and a space gem from the royal treasury' : '') + '</div>';
       h = say(done ? pick(['"You have done it? Then come, let me see!"', '"My champion returns! Show me what you bring."']) : pick(['"Well? The task I gave you is not yet done, I see."', '"You return empty handed. The realm still waits."'])) + h;
@@ -1614,7 +1620,8 @@
   }
   function questAct(k) {
     const q = S.quest;
-    if (k === 'take' && !q && S.offer) { S.quest = S.offer; S.offer = null; S.quest.start = S.revealed; if (S.quest.type === 'slay' || S.quest.type === 'egg') S.quest.at = S.revealed + (S.quest.gap || 10); if (S.quest.type === 'cave') addDue(['cave']); toast('Quest accepted: ' + S.quest.title); hudDirty = true; return; }
+    if (k === 'take' && !q && S.offer) { S.quest = S.offer; S.offer = null; S.quest.start = S.revealed; if (S.quest.type === 'slay' || S.quest.type === 'egg') S.quest.at = S.revealed + (S.quest.gap || 10); if (['slay', 'cave', 'egg'].includes(S.quest.type)) { const fr = S.cave && S.cave.entrance ? S.cave.entrance : { q: guy.q, r: guy.r }; S.quest.from = { q: fr.q, r: fr.r }; S.quest.dir = pick(['north', 'east', 'south', 'west']); }
+      toast('Quest accepted: ' + S.quest.title + (S.quest.dir ? '. The king points ' + S.quest.dir + ' from his castle' : '')); hudDirty = true; return; }
     if (k === 'drop' && q) { S.quest = null; toast('The ruler sighs. "Very well. Perhaps another time."'); hudDirty = true; return; }
     if (k === 'claim' && q && questProg(q)[2]) {
       let calm = false; if (q.type === 'egg') { takeItems('degg', 1); P.eggT = 0; calm = calmMom(); }
@@ -6519,6 +6526,10 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
     items.forEach((it) => { const g = it.g, up = g.up || 0, [st, amt] = smithStat(g), c = smithCost(g), off = up >= upCap() ? 'Fully reforged' : P.gold < c && 'Need ' + c + ' gold';
       h += '<div class="rec"><img src="' + gearIconURL(g) + '" style="width:40px;height:40px"><span class="grow"><b style="color:' + g.col + '">' + g.name + '</b> <span style="opacity:.7">· ' + it.where + '</span><br>' + gearDesc(g) + '</span><button class="act buy' + (off ? ' off' : '') + '" data-su="' + it.ref + '">' + (up >= upCap() ? 'Maxed' : '+' + amt + ' ' + st.toUpperCase()) + '<small>' + (off || c + ' gold') + '</small></button></div>'; });
     if (!items.length) h += '<div class="note">You have no gear to reforge.</div>';
+    const sv = items.filter(it => salvageOf(it.g).any);
+    h += '<div class="sec" style="margin-top:10px"><span>BREAK DOWN UPGRADED GEAR</span><span>the gear is destroyed</span></div>';
+    if (!sv.length) h += '<div class="note">Gear you have plated, sharpened, tempered or reforged can be broken down here to win back some of what went into it.</div>';
+    for (const it of sv) { const r = salvageOf(it.g); h += '<div class="rec" style="align-items:center"><img src="' + gearIconURL(it.g) + '" style="width:40px;height:40px"><span class="grow"><b style="color:' + it.g.col + '">' + it.g.name + '</b> <span style="opacity:.7">· ' + it.where + '</span><br><span style="font-size:13px">You get back: ' + r.txt + '</span></span><button class="act buy" data-sv="' + it.ref + '">Break down</button></div>'; }
     const kn = OBS_SET.filter(sl => (P.recipes || {})[sl]);
     h += '<div class="sec" style="margin-top:10px"><span>FORGE: OBSIDIAN SET</span><span>' + kn.length + ' / 5 recipes known</span></div>';
     if (!kn.length) h += '<div class="note">Find Obsidian Set recipes (rare, from bosses, royal quests and old chests) to forge set armor here.</div>';
@@ -6528,12 +6539,25 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
     h += '<div style="text-align:center;margin-top:8px"><button class="act" id="smClose">Leave</button></div>';
     $('smithBox').innerHTML = h;
   }
+  function salvageOf(g) {   // what breaking a piece down gives back: all plating iron and sharpening stones, half the obsidian, about 40% of the reforge gold
+    const iron = g.plate || 0, stone = g.sharp || 0, obs = Math.floor((g.obs || 0) / 2 + .5) * (g.obs ? 1 : 0); let gold = 0;
+    for (let k = 0; k < (g.up || 0); k++) gold += Math.round((18 + gpower(g) * 3) * (1 + k * .7) * .4);
+    const parts = [iron && iron + ' iron ore', stone && stone + ' stone', obs && obs + ' obsidian', gold && gold + ' gold'].filter(Boolean);
+    return { iron, stone, obs, gold, any: parts.length > 0, txt: parts.join(', ') };
+  }
+  function salvage(ref) {
+    const it = smithItems().find(x => x.ref === ref); if (!it) return; const g = it.g, r = salvageOf(g); if (!r.any) return;
+    if (ref.startsWith('eq:')) P.eq[ref.slice(3)] = null; else P.bag.splice(+ref.slice(4), 1);
+    const give = (id, n) => { for (let i = 0; i < n; i++) if (!giveItem(id)) S.stash.push(id); };
+    give('iron', r.iron); give('stone', r.stone); give('obsidian', r.obs); P.gold += r.gold; clampVitals(); hudDirty = true;
+    toast(g.name + ' is broken down: ' + r.txt + (r.iron + r.stone + r.obs > 0 && bagUsed() >= P.bagCap ? ' (what did not fit went to your stash)' : ''));
+  }
   function smithUp(ref) {
     const it = smithItems().find(x => x.ref === ref); if (!it) return false; const g = it.g, up = g.up || 0, c = smithCost(g), [st, amt] = smithStat(g);
     if (up >= upCap() || P.gold < c) return false;
     P.gold -= c; g[st] = (g[st] || 0) + amt; g.up = up + 1; g.name = g.name.replace(/ \+\d+$/, '') + ' +' + g.up; clampVitals(); hudDirty = true; return true;
   }
-  if (!TEST) $('smithBox').onclick = (e) => { if (e.target.closest('#smClose')) return closeSmith(); const fg = e.target.closest('[data-fg]'); if (fg) { if (!fg.classList.contains('off')) { forgeSet(fg.dataset.fg); closeSmith(); } return; } const b = e.target.closest('[data-su]'); if (b && !b.classList.contains('off')) { if (smithUp(b.dataset.su)) { toast('Reforged! The gear feels sturdier'); renderSmith(); } } };
+  if (!TEST) $('smithBox').onclick = (e) => { if (e.target.closest('#smClose')) return closeSmith(); const sv = e.target.closest('[data-sv]'); if (sv) { salvage(sv.dataset.sv); return renderSmith(); } const fg = e.target.closest('[data-fg]'); if (fg) { if (!fg.classList.contains('off')) { forgeSet(fg.dataset.fg); closeSmith(); } return; } const b = e.target.closest('[data-su]'); if (b && !b.classList.contains('off')) { if (smithUp(b.dataset.su)) { toast('Reforged! The gear feels sturdier'); renderSmith(); } } };
   // ---------- shrine warping: the map zooms out, reachable shrines glow, click one to go (Esc, right-click or Cancel to stay) ----------
   let warpMode = null, warpScale = null;
   const shrineList = () => { if (S.cave) return []; const out = []; for (const t of tiles.values()) if (t.type === 'shrine' && !(t.q === guy.q && t.r === guy.r)) out.push({ t, d: hd(t.q - guy.q, t.r - guy.r) }); return out.sort((a, b) => a.d - b.d); };
