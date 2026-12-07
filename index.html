@@ -2084,7 +2084,7 @@
   function autoEquip(t) {
     if (!autoEq || !t || !t.loot || B) return; let any = true, n = 0;
     while (any && n < 9) { any = false; n++;
-      for (let i = 0; i < t.loot.length; i++) { const g = t.loot[i]; if (g.kind !== 'gear') continue;   // gear is always auto-equipped when it is better, even if you dropped it; the dropped rule is only for consumables const sl = slotFor(g); if (gpower(g) > gpower(P.eq[sl])) { equipFrom(t, i); toast('Auto-equipped ' + g.name); any = true; break; } } }
+      for (let i = 0; i < t.loot.length; i++) { const g = t.loot[i]; if (g.kind !== 'gear') continue;   /* gear is always auto-equipped when better, even if dropped; the dropped rule is only for consumables */ const sl = slotFor(g); if (gpower(g) > gpower(P.eq[sl])) { equipFrom(t, i); toast('Auto-equipped ' + g.name); any = true; break; } } }
     if (!t.loot.length) t.grave = false;
   }
   function onEnter(t) {
