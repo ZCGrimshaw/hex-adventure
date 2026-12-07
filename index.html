@@ -1073,7 +1073,7 @@
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 142;
+  const BUILD = 143;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -2084,7 +2084,7 @@
   function autoEquip(t) {
     if (!autoEq || !t || !t.loot || B) return; let any = true, n = 0;
     while (any && n < 9) { any = false; n++;
-      for (let i = 0; i < t.loot.length; i++) { const g = t.loot[i]; if (g.kind !== 'gear' || g.dropped) continue; const sl = slotFor(g); if (gpower(g) > gpower(P.eq[sl])) { equipFrom(t, i); toast('Auto-equipped ' + g.name); any = true; break; } } }
+      for (let i = 0; i < t.loot.length; i++) { const g = t.loot[i]; if (g.kind !== 'gear' || (g.dropped && !t.grave)) continue; const sl = slotFor(g); if (gpower(g) > gpower(P.eq[sl])) { equipFrom(t, i); toast('Auto-equipped ' + g.name); any = true; break; } } }
     if (!t.loot.length) t.grave = false;
   }
   function onEnter(t) {
@@ -3014,15 +3014,15 @@
     if (inCave) { const ent = S.cave.entrance; exitCave(true, true); t = tiles.get(key(ent.q, ent.r)); }
     const ci = P.bag.indexOf('clasp'), saved = ci >= 0;
     if (saved) { P.bag.splice(ci, 1); stats.clasps = (stats.clasps || 0) + 1; }
-    else { for (const s in P.eq) if (P.eq[s]) { t.loot.push(P.eq[s]); P.eq[s] = null; }
+    else { for (const s in P.eq) if (P.eq[s]) { delete P.eq[s].dropped; t.loot.push(P.eq[s]); P.eq[s] = null; }
     P.bag.forEach(e => t.loot.push(toLoot(e))); P.bag = []; }
     if (t.loot.length) t.grave = true;
     const half = Math.floor(P.xp / 2); P.xp -= half;
     if (!inCave && m && !m.boss && !m.dnest) {   // how long the monster that beat you leaves you alone depends on how deep you are
       const d = S.revealed; m.roam = false; m.hunted = false; m.huntS = undefined;
-      m.spare = d < 150 ? { g: key(t.q, t.r) } : { n: d < 250 ? 15 : d < 350 ? 10 : d < 450 ? 6 : 3, agg: d < 250 ? 0 : d < 350 ? 1 : d < 450 ? 2 : 3 };
+      m.spare = d < 150 ? { g: key(t.q, t.r) } : { g: key(t.q, t.r), after: 1, n: d < 250 ? 15 : d < 350 ? 10 : d < 450 ? 6 : 3, agg: d < 250 ? 0 : d < 350 ? 1 : d < 450 ? 2 : 3 };
     }
-    if (m && m.spare && S.deaths < skullCap()) later(() => toast(m.spare.g ? m.name + ' has lost interest in you. Go get your gear back safely.' : m.name + ' lets you be... for now. Get your gear back quickly.'), 3200);
+    if (m && m.spare && S.deaths < skullCap()) later(() => toast(!m.spare.after ? m.name + ' has lost interest in you. Go get your gear back safely.' : m.name + ' leaves you alone while you get your gear back. Once you have it, it will not wait long.'), 3200);
     if (inCave) { t.graveXp = (t.graveXp || 0) + half; t.grave = true; } else { m.heldXp += half; m.hp = Math.min(m.maxHp, m.hp + Math.round((m.maxHp - m.hp) * .5)); }
     if (S.deaths >= skullCap()) return gameOver();
     guy.q = S.cp.q; guy.r = S.cp.r; const w = toWorld(guy.q, guy.r); guy.x = w.x; guy.y = w.y; guy.mv = null; guy.target = null; guy.prev = null; if (pet) { pet.q = guy.q; pet.r = guy.r; pet.x = w.x - 10; pet.y = w.y; pet.hp = pet.max; }
@@ -3157,7 +3157,7 @@
     for (const m of [...mons.values()]) {
       // the monster that just beat you lets you be for a while (forever before tile 150, while your gear still lies there)
       if (m.spare) {
-        if (m.spare.g) { const gtile = tiles.get(m.spare.g); if (gtile && gtile.loot.length) continue; m.spare = null; m.huntS = stats.steps + ri(40, 70); }
+        if (m.spare.g) { const gtile = tiles.get(m.spare.g); if (gtile && gtile.loot.length) continue; if (m.spare.after) { m.spare.g = null; continue; } m.spare = null; m.huntS = stats.steps + ri(40, 70); }
         else if (m.spare.n-- > 0) continue;
         else { const a = m.spare.agg; m.spare = null; if (a >= 1) { m.roam = true; m.cool = 0; } if (a >= 2) { m.hunted = true; if (gt - lastScent > 8) { lastScent = gt; toast(m.name + (a >= 3 ? ' is coming back to finish you off!' : ' is back on your trail!')); } } }
       }
