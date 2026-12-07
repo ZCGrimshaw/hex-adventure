@@ -969,7 +969,8 @@
   const toLoot = (e) => typeof e === 'string' ? { kind: 'item', id: e } : e;
   const atShrine = () => !!curTile() && curTile().type === 'shrine';
   const inTown = () => !!(S.cave && S.cave.town && !S.cave.room);
-  const atStash = () => atShrine() || (!!curTile() && curTile().type === 'towngate' && inTown());
+  const oldTown = () => inTown() && !(S.cave.plan && Object.values(S.cave.plan).includes('stashbox'));   // towns from before build 142 keep the chest at the gate
+  const atStash = () => atShrine() || (!!curTile() && (curTile().type === 'stashbox' || (curTile().type === 'towngate' && oldTown())));
   function giveItem(e) {
     if (e === 'brick' || e === 'sbrick') { P[e] = (P[e] || 0) + 1; P.seen[e] = 1; hudDirty = true; return true; }
     if (bagUsed() + esize(e) > P.bagCap) return false;
@@ -1072,7 +1073,7 @@
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 141;
+  const BUILD = 142;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -1496,6 +1497,7 @@
     const w = toWorld(q, r); burst(w.x, w.y, 10, ['#ffe9a0', '#ffffff', '#c4b294'], 40, -20);
     if (c.room === 'vault' && TOWNB[type]) toast('A ghostly shopkeeper looks up from the counter: "A customer! After all these centuries! Everything is 30% off!"');
     else if (type === 'throne') toast('The throne room! ' + (S.quest ? 'The ruler is waiting to hear of your quest.' : 'The ruler of this land looks up, hopeful. Step closer.'));
+    else if (type === 'stashbox') toast('A stash chest: put things in or take them out. It is the same stash as at every shrine');
     else if (type === 'choir') toast('A ring of singing crystals: the Crystal Wheel of Fate. Step onto it to spin');
     else if (TOWNB[type]) toast('The ' + TOWNB[type].n + (type === 'fortune' ? ' waits in a quiet corner of town...' : '. Step onto it to go inside'));
     hudDirty = true; saveSoon(); return t;
@@ -1537,7 +1539,7 @@
       c = { town: true, name: t.tn || townName(), entrance: { q: t.q, r: t.r }, saved: { tiles, mons }, d: S.revealed, n: 0, max: 0, guardAt: 0, guard: null, petHomes: [], braced: 0, realm: false };
       S.cave = c; stats.towns = (stats.towns || 0) + 1; tiles = new Map(); mons = new Map(); particles = [];
       // the town is planned up front but revealed one hex at a time as you walk its streets; buildings sit a street apart
-      const bs = shuffle(['store', 'spellshop', unlocked('smith') ? 'smith' : '', 'enchanter', ...shuffle(TOWN_EXTRA).slice(0, 2)]), plan = {};
+      const bs = shuffle(['store', 'spellshop', unlocked('smith') ? 'smith' : '', 'enchanter', 'stashbox', ...shuffle(TOWN_EXTRA).slice(0, 2)]), plan = {};
       c.style = pick(TOWN_STYLES); c.pave = pick(['cobble', 'dirtroad', 'sandroad', 'slateroad']); c.lampP = .15 + rnd() * .5;
       c.plan = townLayout(bs.filter(Boolean), c.style); Object.assign(plan, c.plan);
       tiles.set(key(0, 0), { q: 0, r: 0, type: 'towngate', born: gt, phase: 0, loot: [], town: true });
@@ -2192,7 +2194,7 @@
     if (t.type === 'shrine') { if (S.realm) A.push({ label: 'Enter the Higher Realm', sub: S.caves && S.caves.realm ? 'explored ' + S.caves.realm.c.n + ' / ' + S.caves.realm.c.max + ' · every shrine leads here' : 'a pale realm above the shrine', hot: true, run() { enterCave(t, true); } });
       else A.push({ label: 'Set a shrine brick', sub: (S.sb || 0) + ' / 3 set on every shrine · ' + (P.sbrick || 0) + ' in your pouch', off: !(P.sbrick) && 'You need a shrine brick (1 in 7 bricks from blasted walls)', run() { setShrineBrick(t); } }); }
     if (t.type === 'shrine') A.push({ label: 'Store all items', sub: (P.bag.filter((e, i) => typeof e === 'string' && !heldAt(i)).length) + ' to store' + (heldCount() ? ' · held items stay' : ''), off: !P.bag.some((e, i) => typeof e === 'string' && !heldAt(i)) && 'Nothing to store', run() { storeAll(); } });
-    if (atStash() && (stashUsed() > 0 || P.bag.length)) A.push({ label: 'Open stash', sub: stashUsed() + ' / ' + S.stashCap + ' slots', hot: true, run() { openStash(); } });
+    if (atStash()) A.push({ label: 'Open stash', sub: stashUsed() + ' / ' + S.stashCap + ' slots', hot: true, run() { openStash(); } });
     const regrow = (ty, sec) => { t.regrow = { type: ty, at: gt + sec }; };
     if (t.type === 'tree') gather('Chop tree', '+1 wood', 'wood', () => { t.type = 'grass'; t.stump = true; regrow('tree', 75); });
     if (t.type === 'bush') { const f = () => { if (--t.units <= 0) { t.type = 'grass'; regrow('bush', 60); } }; gather('Pick berries', t.units + ' left', 'berries', f); eat('Eat berries here', 'berries', f); }
@@ -2791,7 +2793,7 @@
     P.eq[slot] = null; S.stash.push(g); clampVitals(); hudDirty = true; renderStash();
   }
   const stashCost = () => 60 + 45 * Math.max(0, Math.round((S.stashCap - 25) / 5));   // +5 slots each time, a little dearer every time
-  const remoteStash = () => !atShrine();
+  const remoteStash = () => !atStash();
   function openStash() { if (TEST || !atStash()) return; stashOpen = true; $('stash').style.display = 'flex'; renderStash(); }
   function closeStash() { stashOpen = false; $('stash').style.display = 'none'; hudDirty = true; }
 
@@ -3381,6 +3383,7 @@
       case 'stone': case 'wall': case 'vault': case 'boulder': case 'ore': case 'flint': case 'cave': case 'cavelit': case 'cliff': case 'cliffup': return 'stone';
       case 'merchant': case 'rubble': return 'dirt';
       case 'smith': return t.town ? 'cobble' : 'dirt';
+      case 'stashbox': return 'cobble';
       case 'road': return (S.cave && S.cave.pave) || 'cobble';
       case 'towngate': return t.room === 'crystal' ? 'crys' : t.room === 'castle' ? 'marble' : t.room ? 'stone' : 'cobble';
       case 'vfloor': case 'vaultopen': return 'stone';
@@ -3681,10 +3684,11 @@
       case 'hall': ob('banner', 14, 38, 7, 36, () => {}, cx - 16, cy - 2); ob('banner', 14, 38, 7, 36, () => {}, cx + 16, cy - 2); break;
       case 'hallg': drawHuman(cx + 6, cy + 4, 'Shieldbearer', -1, 0); ob('banner', 14, 38, 7, 36, () => {}, cx - 14, cy - 2); break;
       case 'throne': ob('throne', 28, 38, 14, 34, () => {}, cx + 8, cy - 2); drawHuman(cx - 8, cy + 6, 'King', 1, 0); glow(cx + 8, cy - 20, 26, '#ffd23a', .3); { const b = Math.sin(gt * 4) * 2; if (!S.quest || questProg(S.quest)[2]) text(S.quest ? '?' : '!', cx - 8, cy - 46 + b, '#ffe14a', 1.6); } tlabels.push(['Throne room', cx, cy + 12, '#ffe9a0', .7]); break;
-      case 'towngate': ob('towngate', 40, 42, 20, 38, () => {}, cx, cy + 4); if (t.town && !t.room) ob('stash', 24, 26, 12, 18, fChest(false, true), cx + 20, cy + 8); glow(cx - 13, cy - 30, 14, '#ff9a2a', .4); glow(cx + 13, cy - 30, 14, '#ff9a2a', .4); tlabels.push(['Exit', cx, cy + 12, '#ffe9a0', .7]); break;
+      case 'towngate': ob('towngate', 40, 42, 20, 38, () => {}, cx, cy + 4); if (t.town && !t.room && oldTown()) ob('stash', 24, 26, 12, 18, fChest(false, true), cx + 20, cy + 8); glow(cx - 13, cy - 30, 14, '#ff9a2a', .4); glow(cx + 13, cy - 30, 14, '#ff9a2a', .4); tlabels.push(['Exit', cx, cy + 12, '#ffe9a0', .7]); break;
       case 'road': if (t.lamp) { ob('lamp', 10, 28, 5, 26, () => {}, cx + 12, cy + 2); glow(cx + 12, cy - 24, 16, '#ffb04a', .45 + .05 * Math.sin(gt * 3 + t.q)); } break;
       case 'fortune': case 'store': case 'spellshop': case 'enchanter': case 'alchemist': case 'stable': case 'fletcher': case 'jeweler': case 'inn': case 'fence': {
         const b = TOWNB[ty]; ob('bld_' + ty, 56, 60, 28, 54, () => {}, cx, cy + 4); glow(cx - 18, cy - (b.tower ? 34 : 22), 14, b.acc[3], .5 + .1 * Math.sin(gt * 3)); tlabels.push([b.n, cx, cy + 12, '#ffe9a0', .7]); } break;
+      case 'stashbox': ob('stash', 24, 26, 12, 18, fChest(false, true), cx, cy + 2); glow(cx, cy - 8, 16, '#b07aff', .35 + .1 * Math.sin(gt * 3)); tlabels.push(['Stash', cx, cy + 12, '#ffe9a0', .7]); break;
       case 'smith': if (t.town) tlabels.push(['Blacksmith', cx, cy + 12, '#ffe9a0', .7]); ob('smith', 74, 62, 32, 56, () => {}, cx, cy + 4); glow(cx + 17, cy - 14, 24, '#ff8a2a', .4 + .15 * Math.sin(gt * 9)); break;
       case 'merchant': ob('tent', 46, 36, 23, 33, fTent, cx, cy + 3); if (Math.floor(gt * 2) % 5 === 0) px(cx + 8, cy - 8, 1, 1, '#ffffff'); break;
       case 'shrine': { ob('shrine', 28, 32, 14, 29, fShrine, cx - 13, cy + 1); ob('stash', 24, 26, 12, 18, fChest(false, true), cx + 18, cy + 5);
@@ -4711,7 +4715,7 @@
     gemvein: 'SPACE GEM vein! A pickaxe makes mining it safe', den: 'Guardian den', dendone: 'The guardian\'s empty den', caveexit: 'Rope back to the surface', cavedone: 'A collapsed cave', cavelit: 'Lit cave entrance: step on it to go inside',
     lair: 'Boss lair', lairdone: 'A conquered lair', sigil: 'Sigil stone', brazier: 'Boss brazier: light it with a torch or wood + flint' };
   Object.assign(TIPS, { runedoor: 'Rune door: find its four rune stones nearby, then press the runes in order', runestone: 'Rune stone: one rune of a nearby rune door', runeopen: 'An opened rune door', plate: 'Pressure plate: needs weight on it', pgate: 'Sealed gate: press both nearby pressure plates at once. Your animal or hired help can Stay on one', pgateopen: 'An open gate', scales: 'Weighted scales: balance the brass weight with items from your bag', scalesdone: 'Balanced scales', altar: 'Elemental altar: light its three braziers with three elements', altardone: 'An awakened altar', mirrors: 'Mirror chamber: light the lantern with Lightning and guide the beam to the crystal', mirrorsdone: 'A lit mirror chamber', dnest: 'Dragon nest: take the egg and its mother will hunt you down', bog: 'Poison bog: each step hurts unless an antidote protects you (one lasts the whole crossing)', bogstart: 'The edge of a poison bog. A line of bog hexes leads to a hidden heart', bogend: 'The heart of the bog: treasure, and a lever to cleanse the poison', bogdone: 'A cleansed bog', waste: 'Frozen waste: the cold hurts unless a lit torch keeps you warm (one lasts the whole crossing)', wastestart: 'The edge of a frozen waste. A line of icy hexes leads to its frozen heart', wasteend: 'The frozen heart: treasure, and a great brazier to thaw the waste', wastedone: 'A thawed waste', lava: 'Lava vent: scorches you when you stand next to it. Freeze it with Frost to make obsidian', obsfield: 'Hardened obsidian: gather it to temper your weapon', nest: 'Monster nest: spawns a monster every 10 steps while you are near. Bomb it, or stand next to it and attack', nestdone: 'A destroyed monster nest', obelisk: 'Cursed obelisk: touch it for a curse and a gift', obeliskdone: 'The obelisk is dark now', castle: 'A castle: royal quests await in the throne room', hall: 'Castle hall', hallg: 'Castle hall', throne: 'The throne: speak with the ruler', vaultopen: 'An open vault door: stairs lead down to a hidden room', cdooropen: 'A crystal archway: a singing chamber lies beyond', choir: 'Singing crystals: sing their song for a blessing', choirdone: 'The crystals have gone quiet', vfloor: 'Old flagstones', xfloor: 'Crystal floor',
-    town: 'A town: step inside to shop, reforge, enchant and have your fortune told. Safe from monsters', towngate: 'Town gate: leave the town. The chest here is your stash, shared with every shrine', road: 'Town street' }); for (const k in TOWNB) if (k !== 'smith') TIPS[k] = TOWNB[k].tip;
+    town: 'A town: step inside to shop, reforge, enchant and have your fortune told. Safe from monsters', towngate: 'Town gate: leave the town', stashbox: 'Stash chest: the same stash as at every shrine. Put things in or take them out', road: 'Town street' }); for (const k in TOWNB) if (k !== 'smith') TIPS[k] = TOWNB[k].tip;
   let lastTip = '';
   Object.assign(TIPS, { hireling: 'Traveller for hire: fights beside you for wages', smith: 'Blacksmith: spend gold to reforge your gear' });
   function setTip(s) { if (s !== lastTip) { lastTip = s; $('tipText').textContent = s; $('tipText').style.display = s ? 'inline' : 'none'; } }
@@ -5211,7 +5215,7 @@
     if (got < n) toast(got ? 'Your bag only had room for ' + got : 'Not enough room in your bag'); hudDirty = true; return got; }
   function renderStash() {
     if (TEST || !stashOpen) return;
-    const rm = remoteStash(); let h = '<h2>' + (rm ? 'REMOTE STASH' : 'SHRINE STASH') + '</h2>' + (rm ? '<div class="note" style="margin:0 0 6px;color:#ffe27a">You can take items out from here. To put things in, stand on a shrine.</div>' : '') + '<div class="note" style="margin:0 0 6px">The same stash waits at every shrine, and it is safe when you die. Click an item to move it. Click a stack to choose how many to take.</div>';
+    const rm = remoteStash(); let h = '<h2>' + (rm ? 'REMOTE STASH' : atShrine() ? 'SHRINE STASH' : 'TOWN STASH') + '</h2>' + (rm ? '<div class="note" style="margin:0 0 6px;color:#ffe27a">You can take items out from here. To put things in, stand on a shrine.</div>' : '') + '<div class="note" style="margin:0 0 6px">The same stash waits at every shrine, and it is safe when you die. Click an item to move it. Click a stack to choose how many to take.</div>';
     h += '<div class="sec"><span>EQUIPPED' + (rm ? '' : ' (click to store)') + '</span></div><div class="rowf">';
     for (const [s, label] of SLOTS) { const g = P.eq[s]; h += g ? slotHTML(g, 'data-un="' + s + '"').replace(' w2', '') : '<div class="slot empty" title="' + label + '"><span class="n" style="opacity:.4">' + label + '</span></div>'; }
     h += '</div><div class="sec"><span>BAG</span><span>' + bagUsed() + ' / ' + P.bagCap + '</span></div><div class="rowf">';
