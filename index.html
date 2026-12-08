@@ -1004,7 +1004,9 @@
   }
   let saveMs = 0, saveSig = '';
   const stateSig = () => guy.q + ',' + guy.r + ',' + S.revealed + ',' + S.gems + ',' + mons.size + ',' + (S.stash || []).length + ',' + JSON.stringify(P);
-  function saveNow() { if (!canSave() || !S || S.state !== 'play') return Promise.resolve(); saveWant = false; saveT = 0; try { const t0 = performance.now(), snap = snapshot(); saveSig = stateSig(); return idbDo('readwrite', st => st.put(snap, 'run')).then(() => { saveMs = performance.now() - t0; }).catch(() => {}); } catch (e) { return Promise.resolve(); } }
+  function saveNow() { if (!canSave() || !S || S.state !== 'play') return Promise.resolve(); saveWant = false; saveT = 0; try { const t0 = performance.now(), snap = snapshot(); saveSig = stateSig(); return idbDo('readwrite', st => st.put(snap, 'run')).then(() => { saveMs = performance.now() - t0; if (saveFails) { saveFails = 0; toast('Saving works again. Your run is safe'); } }).catch(saveFailed); } catch (e) { saveFailed(e); return Promise.resolve(); } }
+  let saveFails = 0, saveWarnAt = -99;
+  function saveFailed(e) { saveFails++; if (gt - saveWarnAt > 60) { saveWarnAt = gt; toast('Warning: your run could not be saved (' + ((e && (e.name || e.message)) || 'storage error') + '). Free some browser storage, or avoid closing the game'); } }
   function saveSoon() { saveWant = true; }
   function deleteSave() { if (!canSave()) return; idbDo('readwrite', st => st.delete('run')).catch(() => {}); }
   // older saves keep loading after updates: any field a newer version added gets its starting value
@@ -1073,7 +1075,7 @@
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 145;
+  const BUILD = 146;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -3232,7 +3234,7 @@
       particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s * .6 + (up || 0), life: .4 + rnd() * .6, max: 1, col: pick(cols), s: rnd() < .3 ? 2 : 1, g: g === undefined ? 160 : g }); }
   }
   const plainTxt = (m) => String(m).replace(/<[^>]*>/g, '').replace(/&#(\d+);/g, (a, n) => String.fromCharCode(+n)).replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');
-  function toast(msg) { msg = plainTxt(msg); try { const L = S.log || (S.log = []); if (!L.length || L[L.length - 1].m !== msg) { L.push({ s: stats.steps | 0, t: S.revealed | 0, m: String(msg).slice(0, 300) }); if (L.length > 400) L.splice(0, L.length - 400); } } catch (_) {} if (TEST) return; $('toastText').textContent = msg; $('toast').style.opacity = 1; toastT = 3.2; }
+  function toast(msg) { if (msg === undefined || msg === null || msg === '' || msg === 'undefined') return; msg = plainTxt(msg); if (!msg.trim()) return; try { const L = S.log || (S.log = []); if (!L.length || L[L.length - 1].m !== msg) { L.push({ s: stats.steps | 0, t: S.revealed | 0, m: String(msg).slice(0, 300) }); if (L.length > 400) L.splice(0, L.length - 400); } } catch (_) {} if (TEST) return; $('toastText').textContent = msg; $('toast').style.opacity = 1; toastT = 3.2; }
 
   // =====================================================
   //  DRAWING PRIMITIVES (all draw into G)
@@ -6872,3 +6874,4 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
 (function(a){try{if(navigator.doNotTrack==='1')return;var S='https://xtbsmtystiozdogielrd.supabase.co/rest/v1/rpc/zc_ping',K='sb_publishable_PJJnI2sfHAgoy0KnTIg6fQ_Jov1DbwY',r=function(){return(crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now().toString(36)+Math.random().toString(36).slice(2)).replace(/-/g,'')},v;try{v=localStorage.getItem('zc-vid');if(!v){v=r();localStorage.setItem('zc-vid',v)}}catch(e){v=r()}var s=r(),t=0,last=Date.now(),sent=-1;['pointerdown','keydown','touchstart','wheel'].forEach(function(e){addEventListener(e,function(){last=Date.now()},{passive:true})});setInterval(function(){if(document.visibilityState==='visible'&&Date.now()-last<300000)t++},1000);function p(){if(t===sent)return;sent=t;try{fetch(S,{method:'POST',keepalive:true,headers:{apikey:K,Authorization:'Bearer '+K,'Content-Type':'application/json'},body:JSON.stringify({p_vid:v,p_sid:s,p_app:a,p_secs:t})}).catch(function(){})}catch(e){}}p();setTimeout(p,5000);setTimeout(p,15000);setInterval(p,30000);addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')p()});addEventListener('pagehide',p)}catch(e){}})('hex-adventure');</script>
 </body>
 </html>
+})(
