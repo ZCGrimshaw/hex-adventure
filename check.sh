@@ -12,5 +12,6 @@ b = int(re.search(r'const BUILD = (\d+);', s).group(1)); v = json.load(open('ver
 if b != v: print(f'BLOCKED: BUILD {b} but version.json says {v}'); sys.exit(1)
 tail = s[s.rfind('<script'):]
 if 'zc_ping' not in tail or 'hex-adventure' not in tail: print('BLOCKED: usage counter script must be the last script'); sys.exit(1)
+if not s.rstrip().endswith('</html>'): print('BLOCKED: stray text after </html>'); sys.exit(1)
 print(f'check ok: build {b}')
 P
