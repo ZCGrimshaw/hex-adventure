@@ -1019,7 +1019,7 @@
     if (d.P.sk === undefined) d.P.sk = {};
     if (!d.P.loadout) d.P.loadout = SP_ORDER.filter(k => d.P.spells && d.P.spells[k]).slice(0, 3);
     d.P.eggT = d.P.eggT || 0; if (!d.S.plan) d.S.plan = {};
-    d.S = Object.assign({ tithe: 0, tomesB: 0, nextCastle: (d.S && d.S.revealed || 0) + 30, quest: null, offer: null, miles: 0, paths: [], anti: 0, warm: 0, stash: [], stashCap: 40, due: [], nextBoss: 50, boss: null, bossN: 0, gems: 0, cave: null, caves: {}, log: [], firstCave: 25, lastCave: -99, caveSeen: false, keyDue: false, gemsSpent: 0, freeRests: 0, nextHire: (d.S && d.S.revealed || 0) + 25, nextSmith: (d.S && d.S.revealed || 0) + 45, nextShop: (d.S && d.S.revealed || 0) + 20, vaultAt: 0, lastShrine: (d.S && d.S.revealed || 0) - 10 }, d.S);
+    d.S = Object.assign({ forage: 0, quarry: 0, tithe: 0, tomesB: 0, nextCastle: (d.S && d.S.revealed || 0) + 30, quest: null, offer: null, miles: 0, paths: [], anti: 0, warm: 0, stash: [], stashCap: 40, due: [], nextBoss: 50, boss: null, bossN: 0, gems: 0, cave: null, caves: {}, log: [], firstCave: 25, lastCave: -99, caveSeen: false, keyDue: false, gemsSpent: 0, freeRests: 0, nextHire: (d.S && d.S.revealed || 0) + 25, nextSmith: (d.S && d.S.revealed || 0) + 45, nextShop: (d.S && d.S.revealed || 0) + 20, vaultAt: 0, lastShrine: (d.S && d.S.revealed || 0) - 10 }, d.S);
     if (d.S.sb === undefined) { d.S.sb = 0; d.S.realm = false; if (d.tiles instanceof Map) for (const t of d.tiles.values()) if (t.type === 'shrine') { if (t.sb > d.S.sb) d.S.sb = t.sb; if (t.realm) d.S.realm = true; }   // build 78 kept brick counts per shrine; now they are shared
       if (d.S.caves) for (const k in d.S.caves) if (d.S.caves[k] && d.S.caves[k].c && d.S.caves[k].c.realm && k !== 'realm') { d.S.caves.realm = d.S.caves[k]; delete d.S.caves[k]; d.S.realm = true; } }
     if (d.S.rules === undefined) d.S.rules = 1;   // runs begun before the 3-skull rules keep their 5 skulls
@@ -1075,7 +1075,7 @@
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 146;
+  const BUILD = 147;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -1129,6 +1129,8 @@
     { k: 'hp', n: 'Hardy start', d: '+10 max health for this run', c: 3, max: 1, run() { P.bHp += 10; P.hp = maxHP(); } },
     { k: 'atk', n: 'Strong arm', d: '+1 attack for this run', c: 3, max: 1, run() { P.bAtk = (P.bAtk || 0) + 1; } },
     { k: 'chest', n: 'Treasure sense', d: 'Your first chest is sure to hold gear', c: 2, max: 1, run() { S.legChest = 1; } },
+    { k: 'forage', n: 'Forager', d: 'Berry bushes, vines and mushrooms give 2 instead of 1 this run', c: 2, max: 1, run() { S.forage = 1; } },
+    { k: 'quarry', n: 'Quarryman', d: 'Stone, flint and iron ore give 2 instead of 1 this run', c: 3, max: 1, run() { S.quarry = 1; } },
     { k: 'roll', n: 'Roll of fate', d: 'Roll for a piece of gear: usually simple starting gear, with a small chance of something great', c: 3, max: 3, run() { return legRoll(); } },
   ];
   function legRoll() {   // 65% simple, 24% good, 9% great, 2% legendary
@@ -1273,15 +1275,17 @@
     h += '<div style="text-align:center;margin-top:10px"><button class="act" id="infClose">Done</button></div>';
     $('inflBox').innerHTML = h;
   }
+  // each resource tile holds 1 of its good; the Forager / Quarryman legacy perks make it 2 for that run
+  function resU(ty) { return 1 + ((ty === 'bush' || ty === 'vines' || ty === 'shrooms') ? (S.forage ? 1 : 0) : (ty === 'stone' || ty === 'flint' || ty === 'ore') ? (S.quarry ? 1 : 0) : 0); }
   function rollType(d) {
-    const w = [['grass', 26], ['tree', 9], ['bush', 3.6], ['river', 3], ['stone', 5], ['chest', 5], ['gear', 2]];
+    const w = [['grass', 22], ['tree', 9], ['bush', 5], ['river', 3], ['stone', 6.5], ['chest', 5], ['gear', 2]];
     if (d >= 2) w.push(['monster', d < 60 ? 7 + d / 12 : 14 + Math.min(16, d / 10)]);
     if (d >= 4) w.push(['rune', 2]);
-    if (d >= 6) w.push(['vines', 3], ['flint', 2.5], ['burning', 1.4]);
+    if (d >= 6) w.push(['vines', 4], ['flint', 3.3], ['burning', 1.4]);
     if (d >= 8) w.push(['bear', 2]);
     if (d >= 10) w.push(['mystery', 4], ['chasm', 2]);
     if (d >= 10 && d - S.lastCave >= 30) w.push(['cave', .9]);
-    if (d >= 12) w.push(['wall', 2.2], ['ore', 2.5]);
+    if (d >= 12) w.push(['wall', 2.2], ['ore', 3.2]);
     if (d >= 25) w.push(['trap', 1 + Math.min(5, (d - 25) / 40)]);
     if (d >= 28) w.push(['boulder', 1.5]);
     if (d >= 32) w.push(['ice', 1.6], ['lake', 1.4]);
@@ -1341,10 +1345,10 @@
     if (!far && SPECIAL[type]) type = 'grass';   // the random wandering merchant obeys the spacing rule too
     switch (type) {
       case 'tree': t.type = type; break;
-      case 'bush': t.type = type; t.units = 2; break;
+      case 'bush': t.type = type; t.units = resU(type); break;
       case 'river': t.type = type; t.fish = 2; break;
-      case 'stone': t.type = type; t.units = 3; break;
-      case 'vines': case 'ore': case 'flint': t.type = type; t.units = 2; break;
+      case 'stone': t.type = type; t.units = resU(type); break;
+      case 'vines': case 'ore': case 'flint': t.type = type; t.units = resU(type); break;
       case 'crystal': t.type = type; t.units = rnd() < .4 ? 2 : 1; break;
       case 'gear': if (!t.loot.length) t.loot.push(makeGear(d)); break;
       case 'monster': if (d > 10 && rnd() < 0.28) { t.type = 'chest'; t.safe = true; } placeMon(makeMonster(d, { fromTile: 1 }), q, r); break;
@@ -1736,9 +1740,9 @@
         const av = MON.filter(m => (rl || CAVEMON.includes(m.n)) && m.d <= d), base = pick(av.length ? av : MON.slice(0, 3));
         const m = makeMonster(d, { base, lv: rnd() < (rl ? .5 : .3) ? 1 : 0 }); m.roam = rnd() < .25; placeMon(m, q, r); } break;
       case 'chest': t.type = 'chest'; t.rich = true; t.safe = rnd() < .8; break;
-      case 'shrooms': t.type = type; t.units = 2; break;
+      case 'shrooms': t.type = type; t.units = resU(type); break;
       case 'crystal': t.type = type; t.units = rnd() < .5 ? 2 : 1; break;
-      case 'ore': case 'flint': t.type = type; t.units = 2; break;
+      case 'ore': case 'flint': t.type = type; t.units = resU(type); break;
       case 'pool': t.type = type; t.fish = 1; break;
       case 'gemvein': t.type = type; t.units = 1; break;
       case 'trap': t.type = 'trap'; break;
@@ -2347,7 +2351,7 @@
   function fireTick() {
     for (const t of [...tiles.values()]) {
       if ((t.type === 'campfire' && gt <= (t.fireUntil || 0)) || (t.type === 'brazier' && t.lit)) meltAround(t, 'The heat of the fire');
-      if (t.regrow && gt > t.regrow.at && (t.type === 'grass' || t.type === 'rubble') && !monAt(t.q, t.r) && !(t.q === guy.q && t.r === guy.r)) { t.type = t.regrow.type; t.units = t.type === 'crystal' ? 1 : 2; t.stump = false; t.regrow = null; { const p = toWorld(t.q, t.r); burst(p.x, p.y - 8, 10, t.type === 'crystal' ? ['#9fe8ff', '#ffffff'] : t.type === 'ore' || t.type === 'flint' ? ['#9a9ea8', '#d8d8e0'] : ['#7dff8f', '#3fb85a'], 18, -26, 6); } }
+      if (t.regrow && gt > t.regrow.at && (t.type === 'grass' || t.type === 'rubble') && !monAt(t.q, t.r) && !(t.q === guy.q && t.r === guy.r)) { t.type = t.regrow.type; t.units = t.type === 'crystal' ? 1 : resU(t.type); t.stump = false; t.regrow = null; { const p = toWorld(t.q, t.r); burst(p.x, p.y - 8, 10, t.type === 'crystal' ? ['#9fe8ff', '#ffffff'] : t.type === 'ore' || t.type === 'flint' ? ['#9a9ea8', '#d8d8e0'] : ['#7dff8f', '#3fb85a'], 18, -26, 6); } }
       if (t.type === 'river' && t.fish < 2 && gt > (t.fishAt || 0)) { t.fish++; t.fishAt = gt + 60; }
       if (t.type === 'trap' && t.sprung && gt > (t.sprungAt || 0) + 3) { t.type = 'grass'; t.sprung = false; }
       if ((t.type === 'river' || t.type === 'pool') && t.water !== undefined && t.water < WATERCAP[t.type] && gt > (t.waterAt || 0)) { t.water++; t.waterAt = gt + 90; }
