@@ -1158,7 +1158,7 @@ body.titled .ui, body.titled .modal, body.titled #mTestBtn { visibility:hidden; 
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 149;
+  const BUILD = 150;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -3988,7 +3988,8 @@ body.titled .ui, body.titled .modal, body.titled #mTestBtn { visibility:hidden; 
   // ---- texture cache: built a few per frame, old art shows until ready ----
   const TEX = new Map(), TQ = [], TQS = new Set();
   let texM = 3, dpr = 1, rq = 1, qWin = { n: 0, slow: 0, t: 0 };   // rq: render quality, 1 = full; the game lowers it by itself on a slow screen
-  try { const v = parseFloat(localStorage.getItem('hexq')); if (v >= .4 && v <= 1) rq = v; } catch (_) {}
+  try { localStorage.removeItem('hexq'); } catch (_) {}   // older builds remembered a lowered sharpness for good
+  let artM = 3;   // pixels per game unit for the pictures: exactly what the screen shows, up to all the detail they have
   function texGet(k, build) { let e = TEX.get(k); if (e && e.c && e.c.lost) { TEX.delete(k); e = null; } if (e && e.m === texM) return e.c; if (!TQS.has(k)) { TQS.add(k); TQ.push([k, build]); } return e ? e.c : null; }
   function texNow(k, build, m) { m = m || texM; const e = TEX.get(k); if (e && e.m === m && !(e.c && e.c.lost)) return e.c; const c = build(m); TEX.set(k, { c, m }); return c; }
   // detailed art fades in the first time it is ready, instead of a rough version being swapped out
@@ -4001,6 +4002,7 @@ body.titled .ui, body.titled .modal, body.titled #mTestBtn { visibility:hidden; 
     if (!c || c.stub) return;
     sx = sx || 1; sy = sy || sx; const w = c.uw * sx, h = c.uh * sy, Y = y - c.ay * sy;
     if (alpha !== undefined) G.globalAlpha = alpha; G.imageSmoothingEnabled = true;
+    if (!flip && sx === 1 && sy === 1) { const M = G.getTransform(); if (!M.b && !M.c && M.a === M.d) { const k = M.a, l = Math.round((x - c.ax) * k + M.e), t = Math.round(Y * k + M.f), cw = Math.abs(w * k - c.width) < 1.5 ? c.width : w * k, ch = Math.abs(h * k - c.height) < 1.5 ? c.height : h * k; G.setTransform(1, 0, 0, 1, 0, 0); G.drawImage(c, l, t, cw, ch); G.setTransform(M); G.imageSmoothingEnabled = false; G.globalAlpha = 1; return; } }   // pixel for pixel, so nothing is softened
     if (!flip) G.drawImage(c, x - c.ax * sx, Y, w, h); else { G.save(); G.translate(x, 0); G.scale(-1, 1); G.drawImage(c, -c.ax * sx, Y, w, h); G.restore(); }
     G.imageSmoothingEnabled = false; G.globalAlpha = 1;
   }
@@ -4832,10 +4834,10 @@ body.titled .ui, body.titled .modal, body.titled #mTestBtn { visibility:hidden; 
     if (document.hidden || raw > .5) { qWin.n = qWin.slow = 0; return; }
     qWin.n++; if (raw > .036) qWin.slow++; qWin.t += raw;
     if (qWin.t < 3.5) return;
-    const bad = qWin.n > 20 && qWin.slow / qWin.n > .6; qWin.n = qWin.slow = 0; qWin.t = 0;
-    if (!bad || rq <= .5 || TQ.length > 12) return;
-    rq = Math.max(.5, Math.round((rq - .15) * 100) / 100); try { localStorage.setItem('hexq', String(rq)); } catch (_) {}
-    resize(); qWin.t = -2; toast('Screen is running slowly, so the game now draws at a lower sharpness (' + Math.round(rq * 100) + '%)');
+    const bad = qWin.n > 20 && qWin.slow / qWin.n > .6, good = qWin.n > 20 && qWin.slow / qWin.n < .05; qWin.n = qWin.slow = 0; qWin.t = 0; if (TQ.length > 12 || mBusy() > 2) return;
+    // only ever a small step down, for this visit only, and back to full sharpness once things run well again
+    if (bad && rq > .8) { rq = Math.max(.8, Math.round((rq - .1) * 100) / 100); qWin.down = (qWin.down || 0) + 1; qWin.ok = 0; resize(); qWin.t = -2; }
+    else if (good && rq < 1 && (qWin.ok = (qWin.ok || 0) + 1) > 4 && (qWin.down || 0) < 3) { rq = 1; qWin.ok = 0; resize(); qWin.t = -2; }
   }
   function frame() {
     if (mSkip(performance.now() / 1000)) { requestAnimationFrame(frame); return; }
@@ -6912,7 +6914,7 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
     W = Math.ceil(window.innerWidth / scale); H = Math.ceil(window.innerHeight / scale);
     const uz = window.innerWidth < 760 ? 1 : clamp(Math.min(window.innerHeight / 820, window.innerWidth / 1350), 1, 2);
     if (!TEST) document.documentElement.style.setProperty('--uz', uz.toFixed(3));
-    canvas.width = Math.round(W * scale * dpr); canvas.height = Math.round(H * scale * dpr); canvas.style.width = (W * scale) + 'px'; canvas.style.height = (H * scale) + 'px'; ctx.imageSmoothingEnabled = false; texM = clamp(Math.ceil(scale * dpr), 2, 4);
+    canvas.width = Math.round(W * scale * dpr); canvas.height = Math.round(H * scale * dpr); canvas.style.width = (W * scale) + 'px'; canvas.style.height = (H * scale) + 'px'; ctx.imageSmoothingEnabled = false; texM = clamp(Math.ceil(scale * dpr), 2, 4); artM = clamp(Math.round(scale * dpr * 1000) / 1000, 2, 5);
     if (!TEST) buildBackdrop();
   }
   window.addEventListener('resize', resize);
@@ -6952,7 +6954,7 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
   // stands in for a picture that is still being unpacked: right size, draws nothing
   function mStub(n, k) { const q = n + '|' + k; let o = MSTB.get(q); if (!o) { const [, w, h, ax, ay, p, ph, pw] = MXD.s[n]; o = { stub: true, width: 1, height: 1, m: p / k, uw: w / p * k, uh: h / p * k, ax: ax * k, ay: ay * k, ph: ph * k, pw: pw * k }; MSTB.set(q, o); } return o; }
   function mGet(n, k, bat, fx, tag) {
-    k = k || 1; if (!mHas(n)) { console.error('no art: ' + n); n = 'O_rubble'; } const id = n + '|' + k + (bat ? '|B' : '') + (tag || ''), m = bat ? bM : texM; let e = MT.get(id); if (!e) { e = { c: null, m: 0, p: false, bat }; MT.set(id, e); } e.u = mNow();
+    k = k || 1; if (!mHas(n)) { console.error('no art: ' + n); n = 'O_rubble'; } const id = n + '|' + k + (bat ? '|B' : '') + (tag || ''), m = bat ? bM : artM; let e = MT.get(id); if (!e) { e = { c: null, m: 0, p: false, bat }; MT.set(id, e); } e.u = mNow();
     if (e.m !== m && !e.p) { e.p = true; mWhen([n], bat, async () => { try {
       const [, w0, h0, ax, ay, p, ph, pw] = MXD.s[n], q = Math.min(1, m * k / p), w = Math.max(1, Math.round(w0 * q)), h = Math.max(1, Math.round(h0 * q)); let im = await mDecode(n, w, h);
       if (fx) { const c = mkC(w, h), g = c.getContext('2d'); g.drawImage(im, 0, 0); if (im.close) im.close(); fx(c, g); im = c; }
@@ -6992,7 +6994,7 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
       GL.s = s; GL.w = W; GL.h = H; GL.of = tiles; GL.size = tiles.size; GL.x = Math.round((vx - GLM) * s) / s; GL.y = Math.round((vy - GLM) * s) / s; GL.map.clear(); const g = GL.c.getContext('2d'), L = [];
       g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cw, ch); g.setTransform(s, 0, 0, s, -GL.x * s, -GL.y * s); g.imageSmoothingQuality = 'high';
       for (const t of tiles.values()) { if (elev(t) || gt - t.born < .45) continue; const w = toWorld(t.q, t.r); if (w.x < GL.x - 50 || w.x > GL.x + W + 2 * GLM + 50 || w.y < GL.y - 60 || w.y > GL.y + H + 2 * GLM + 40) continue; L.push([w.y, w.x, t]); }
-      L.sort((a, b) => a[0] - b[0]); const p = G; G = g; for (const [y, x, t] of L) { const n = mTileN(t), c = mGet(n); lpFeet(c, x, y, false); GL.map.set(t, c.stub || c.m < Math.min(5, texM) * .8 ? '' : n); } G = p;
+      L.sort((a, b) => a[0] - b[0]); const p = G; G = g; for (const [y, x, t] of L) { const n = mTileN(t), c = mGet(n); lpFeet(c, x, y, false); GL.map.set(t, c.stub || c.m < Math.min(4.4, artM) * .8 ? '' : n); } G = p;
     }
     G.save(); G.setTransform(1, 0, 0, 1, 0, 0); G.drawImage(GL.c, Math.round((GL.x + ox) * s), Math.round((GL.y + oy + bob) * s)); G.restore();
     if (born.length) { const re = new Set(); for (const b of born) { const k = Math.min(1, (gt - b.t.born) / .45), dr = -30 * (1 - k) * (1 - k); G.globalAlpha = Math.max(0, k); lpFeet(mGet(mTileN(b.t)), b.w.x + ox, b.w.y + oy + bob + dr, false, 1, 1, Math.max(0, k)); for (const o of list) if (o.t && !elev(o.t) && !born.includes(o) && o.w.y > b.w.y + 1 && o.w.y < b.w.y + 75 && Math.abs(o.w.x - b.w.x) < 80) re.add(o); }
@@ -7092,7 +7094,8 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
     await Promise.all(ps.map(async p => { const w = Math.max(1, Math.round(p.s[1] * q)), h = Math.max(1, Math.round(p.s[2] * q)), id = 'H_' + pose + '_' + p.n; [p.im, p.zm] = await Promise.all([mDecode(id, w, h), mDecode(id + '_z', w, h)]); }));
     for (const p of ps) { const [, w, h, ax, ay] = p.s; p.x = -ax * px0; p.y = -ay * px0; l = Math.min(l, p.x); u = Math.min(u, p.y); r = Math.max(r, p.x + w); d = Math.max(d, p.y + h); }
     const W2 = Math.ceil((r - l) * q) + 1, H2 = Math.ceil((d - u) * q) + 1, c = mkC(W2, H2), g = c.getContext('2d'), tc = mkC(W2, H2), tg = tc.getContext('2d', { willReadFrequently: true }), cols = [], zs = [];
-    for (const p of ps) { await mBreath(); const X = Math.round((p.x - l) * q), Y = Math.round((p.y - u) * q); tg.clearRect(0, 0, W2, H2); tg.drawImage(p.im, X, Y); const im = tg.getImageData(0, 0, W2, H2).data; if (p.col) { const t = hx2(p.col); for (let i = 0; i < im.length; i += 4) if (im[i + 3]) mTintPx(im, i, t); } cols.push(im);
+    for (const p of ps) { await mBreath(); const X = Math.round((p.x - l) * q), Y = Math.round((p.y - u) * q); tg.clearRect(0, 0, W2, H2); tg.drawImage(p.im, X, Y); const im = tg.getImageData(0, 0, W2, H2).data; if (/^legs/.test(p.n) && cols.length) { const bd = cols[0]; for (let i = 0; i < im.length; i += 4) if (im[i + 3] && bd[i + 3] > 200 && im[i] + im[i + 1] + im[i + 2] < 230) im[i + 3] = 0; }   // the dark tops of leg armour sit under the tunic
+      if (p.col) { const t = hx2(p.col); for (let i = 0; i < im.length; i += 4) if (im[i + 3]) mTintPx(im, i, t); } cols.push(im);
       tg.clearRect(0, 0, W2, H2); tg.drawImage(p.zm, X, Y); zs.push(tg.getImageData(0, 0, W2, H2).data); if (p.im.close) p.im.close(); if (p.zm.close) p.zm.close(); }
     await mBreath(true); let t0 = performance.now();   // let a frame through before the pixel work, and every few milliseconds during it
     const n = ps.length, wrap = ps.map(p => /^(chest|legs|boots|helm)/.test(p.n)), bias = ps.map(p => /^(chest|legs|boots)/.test(p.n) ? -5 : p.n === 'body' ? 0 : /^(helm|band)/.test(p.n) ? 1 : 2.2), out = g.createImageData(W2, H2), o = out.data, ix = new Int8Array(n), dz = new Float32Array(n);
@@ -7103,7 +7106,7 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
   const mHeroKey = (pose) => heroKey(0, 0) + '|' + pose;
   const MHL = {};   // last finished picture of each pose, shown while new gear is being put on
   function heroPose(pose, battle) {
-    const eq = { ...P.eq }, id = mHeroKey(pose) + (battle ? '|B' : ''), m = battle ? bM : texM, L = pose + (battle ? 'B' : ''); let e = MT.get(id); if (!e) { e = { c: null, m: 0, p: false }; MT.set(id, e); mTrimHero(mHeroKey(pose)); }
+    const eq = { ...P.eq }, id = mHeroKey(pose) + (battle ? '|B' : ''), m = battle ? bM : artM, L = pose + (battle ? 'B' : ''); let e = MT.get(id); if (!e) { e = { c: null, m: 0, p: false }; MT.set(id, e); mTrimHero(mHeroKey(pose)); }
     if (window.__MXOK && e.m !== m && !e.p) { e.p = true; mWhen(heroParts(eq).map(q => 'H_' + pose + '_' + q[0]).filter(mHas), /^b?i$/.test(pose), async () => { try { const c = await mHero(pose, eq, m); e.c = c; MHL[L] = c; } finally { e.m = m; e.p = false; } }, () => { e.p = false; }); }
     return e.c || MHL[L] || MHL[battle ? 'biB' : 'i'] || MHL.i || mStub('H_' + pose + '_body', 1);
   }
