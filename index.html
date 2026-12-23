@@ -305,6 +305,8 @@ body { font-family:"Atkinson Hyperlegible",Verdana,Arial,sans-serif; color:#fbf3
 @media (max-height:520px) { .tl { max-height:32vh; } .tt { gap:6px; } .tt .act { padding:8px; font-size:15px; } .tt .act.big { padding:9px; font-size:18px; } }
 body.titled .ui, body.titled .modal, body.titled #mTestBtn { visibility:hidden; }
 @media (min-width:761px) and (min-height:501px) { #bMenu { display:none; } #stat { width:262px; } #side { width:262px; } }
+/* zoom buttons stand beside the left panel, so they stay clear however tall it grows */
+@media (min-width:761px) and (min-height:501px) { #zoomBtns { left:316px; top:12px; bottom:auto; } #stat, #side { max-height:calc(100vh / var(--uz, 1) - 20px); scrollbar-color:#a87a34 #1a0f08; } #stat:after { bottom:3px; } }
 @media (min-width:761px) and (min-height:501px) and (max-height:760px) { .slot { width:50px; height:54px; } .slot.w2 { width:105px; } .slot img { width:31px; height:31px; } }
 @media (max-width:760px), (max-height:500px) {
   #bBars { left:78px; top:16px; } #rbtns { gap:4px; top:9px; right:7px; } #rbtns .rbtn { width:54px; height:54px; } #bStat { left:8px; top:8px; } #zoomBtns { top:72px; right:11px; } body.pv-stat #bBars { display:block; }
@@ -1158,7 +1160,7 @@ body.titled .ui, body.titled .modal, body.titled #mTestBtn { visibility:hidden; 
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 150;
+  const BUILD = 151;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -2219,7 +2221,7 @@ body.titled .ui, body.titled .modal, body.titled #mTestBtn { visibility:hidden; 
     const A = [];
     if (!t || S.state !== 'play' || B) return A;
     const full = (n) => bagUsed() + (n || 1) > P.bagCap && 'Bag full';
-    const gather = (label, sub, id, fn) => A.push({ label, sub, off: full(isize(id)), run() { giveItem(id); fn(); toast('+1 ' + ITEMS[id].name); } });
+    const gather = (label, sub, id, fn) => A.push({ label, sub, off: full(isize(id)), run() { giveItem(id); fn(); toast('+1 ' + ITEMS[id].name); } }) && A.push(...groundUses(id, fn, id === 'iron' ? { n: () => t.type === 'ore' ? t.units : 0, take: fn } : null));
     // eat or drink right here, without it going in your bag
     const eat = (label, id, fn) => { const drink = id === 'water', need = drink ? P.mp < maxMP() : P.hp < maxHP() || (id === 'shroom' && P.mp < maxMP());
       A.push({ label, sub: drink ? 'magic now, skips your bag' : 'health now, skips your bag', better: need && P.hp < maxHP() * .6, off: !need && (drink ? 'Your magic is already full' : 'You are not hungry: your health is full'), run() { fn(); toast(eatNow(id)); } }); };
@@ -2300,7 +2302,7 @@ body.titled .ui, body.titled .modal, body.titled #mTestBtn { visibility:hidden; 
     if (t.type === 'hireling' && t.hire) { const hh = t.hire; A.push({ label: 'Talk to ' + hh.name, sub: hh.cls + ' · HP ' + hh.max + ' ATK ' + hh.atk + ' DEF ' + hh.def + ' · ' + hh.rate + ' gold per tile', hot: true, off: P.hire && 'You already employ ' + P.hire.name, run() { askHire('new', t); } }); }
     if (t.type === 'smith') A.push({ label: 'Visit the blacksmith', sub: 'reforge gear: up to +' + upCap() + ' each', hot: true, off: t.town && !unlocked('smith') && 'The smith takes no work yet: ' + lockMsg('smith').toLowerCase(), run() { openSmith(); } });
     if (t.type === 'grass' && !t.dug && !S.cave && countOf('shovel') > 0) A.push({ label: 'Dig here', sub: 'shovel: ' + (P.digs || 20) + ' digs left', run() { dig(t); } });
-    if (t.type === 'obsfield' && t.units > 0) A.push({ label: 'Gather obsidian', sub: t.units + ' left', hot: true, run() { if (bagUsed() >= P.bagCap) return toast('Your bag is full'); t.units--; P.bag.push('obsidian'); P.seen.obsidian = 1; if (!t.units) t.type = 'stone', t.units = 0; toast('You chip off a shard of obsidian'); hudDirty = true; } });
+    if (t.type === 'obsfield' && t.units > 0) A.push({ label: 'Gather obsidian', sub: t.units + ' left', hot: true, run() { if (bagUsed() >= P.bagCap) return toast('Your bag is full'); t.units--; P.bag.push('obsidian'); P.seen.obsidian = 1; if (!t.units) t.type = 'stone', t.units = 0; toast('You chip off a shard of obsidian'); hudDirty = true; } }, ...groundUses('obsidian', () => { if (--t.units <= 0) { t.type = 'stone'; t.units = 0; } }));
     { const n = DIRS.map(([a, b]) => tiles.get(key(t.q + a, t.r + b))).find(x => x && x.type === 'nest'); if (n) A.push({ label: 'Attack the monster nest', sub: 'its brood-mother defends it', hot: true, run() { const m = makeMonster(curD() + 10, { elite: true }); m.name = 'Nest Brood-mother'; m.nestK = key(n.q, n.r); m.maxHp = Math.round(m.maxHp * 1.3); m.hp = m.maxHp; placeMon(m, n.q, n.r); startBattle(m, 'map'); } }); }
     { const o = DIRS.map(([a, b]) => tiles.get(key(t.q + a, t.r + b))).find(x => x && x.type === 'obelisk'); if (o) A.push({ label: 'Touch the cursed obelisk', sub: 'a dark bargain: a curse and a gift', run() { touchObelisk(o); } }); }
     if (t.type === 'runedoor') A.push({ label: 'Work the rune lock', sub: t.known.filter(x => x).length + ' of 4 rune stones found', hot: true, run() { openRunes(t); } });
@@ -2331,10 +2333,12 @@ body.titled .ui, body.titled .modal, body.titled #mTestBtn { visibility:hidden; 
     const bestG = gearN ? gearL.reduce((a, b) => gp(b) > gp(a) ? b : a) : null;
     const browse = gearN > 1 && !TEST;
     if (browse) A.push({ label: 'Look through gear (' + gearN + ')', sub: 'flip through every piece here and compare', hot: true, run() { inspectGear(bestG, gearL); } });
+    const usedIds = {};
     [...t.loot.filter(x => x.kind !== 'gear').slice(0, 4), ...gearL].forEach((it) => {
       const drop = () => { t.loot.splice(t.loot.indexOf(it), 1); if (!t.loot.length) t.grave = false; };
       if (it.kind === 'item') { A.push({ label: 'Take ' + ITEMS[it.id].name, sub: ITEMS[it.id].d, off: full(isize(it.id)), run() { giveItem(it.id); drop(); } });
-        if (EDIBLE[it.id]) eat((it.id === 'water' ? 'Drink ' : 'Eat ') + ITEMS[it.id].name.toLowerCase() + ' here', it.id, drop); }
+        if (EDIBLE[it.id]) eat((it.id === 'water' ? 'Drink ' : 'Eat ') + ITEMS[it.id].name.toLowerCase() + ' here', it.id, drop);
+        if (!usedIds[it.id]) { usedIds[it.id] = 1; const at = () => t.loot.findIndex(x => x.id === it.id); A.push(...groundUses(it.id, drop, it.id === 'iron' ? { n: () => t.loot.filter(x => x.id === 'iron').length, take() { const i = at(); if (i >= 0) t.loot.splice(i, 1); if (!t.loot.length) t.grave = false; } } : null)); } }
       else if (browse && it !== bestG) return;
       else {
         const cur = it.slot === 'ring' ? (gpower(P.eq.ring1) <= gpower(P.eq.ring2) ? P.eq.ring1 : P.eq.ring2) : P.eq[it.slot];
@@ -2343,6 +2347,22 @@ body.titled .ui, body.titled .modal, body.titled #mTestBtn { visibility:hidden; 
       }
     });
     return A;
+  }
+  // everything an item could do if it were in your bag, offered straight from the ground, a tree, a vein...
+  // the item is borrowed for an instant; only if it is really used up does take() remove it from the world
+  function groundUses(id, take, src) {
+    if (typeof id !== 'string' || P.bag.length > 60) return [];
+    const list = () => { P.bag.push(id); let o = []; try { o = itemOptions(P.bag.length - 1); } finally { P.bag.pop(); } return o; }, hurt = P.hp < maxHP(), dim = P.mp < maxMP(), nm = ITEMS[id].name, R = [];
+    for (const o of list()) {
+      if (!/^Use: /.test(o.label) || o.off) continue; const what = o.label.slice(5), plain = USE[id] === what;
+      if (plain && (EDIBLE[id] || !({ hpot: hurt, potato: hurt, mpot: dim, crystal: dim, wood: hurt || dim || P.bag.includes('fish'), pack: P.bagCap < 12 + sk('mule'), setrec: true }[id]))) continue;
+      if (/^feed your/.test(what) && !(pet && (pet.hunger > 25 || pet.hp < pet.max))) continue;
+      if (id === 'iron') { if (o.better) R.push({ label: 'Reinforce armor here', sub: 'uses iron ore straight away, skips your bag', better: true, run() { P.seen.iron = 1; plateSrc = src || { n: () => 1, take }; later(openPlate, 0); } }); continue; }
+      R.push({ label: plain && / /.test(what) === false ? what[0].toUpperCase() + what.slice(1) + ' ' + nm.toLowerCase() + ' here' : what[0].toUpperCase() + what.slice(1) + ' here', sub: 'uses ' + nm.toLowerCase() + ' straight away, skips your bag' + (o.sub && !plain ? ' · ' + o.sub : ''), better: !!o.better, run() {
+        const again = list().find(x => x.label === o.label); if (!again || again.off) return toast((again && again.off) || 'Nothing happens');
+        const n = countOf(id); P.seen[id] = 1; P.bag.push(id); again.run(); if (countOf(id) > n) P.bag.splice(P.bag.lastIndexOf(id), 1); else take(); hudDirty = true; } });
+    }
+    return R.sort((a, b) => b.better - a.better).slice(0, 2);
   }
   const EDIBLE = { berries: 1, meat: 1, fish: 1, cooked: 1, water: 1, shroom: 1, stew: 1 };
   const WATERCAP = { river: 4, pool: 2 };
@@ -6568,17 +6588,17 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
   function closeSmith() { smithOpen = false; springOpen = false; $('smith').style.display = 'none'; hudDirty = true; }
   // ---------- plating: hammer iron ore onto any piece of armor you wear ----------
   const ARMOR = ['shield', 'helmet', 'chest', 'legs', 'boots'];
-  let plateOpen = false;
+  let plateOpen = false, plateSrc = null;   // plateSrc: ore in the ground being used without picking it up
   function openPlate() { if (TEST || B || S.state !== 'play') return; plateOpen = true; springOpen = true; $('plate').style.display = 'flex'; renderPlate(); }
-  function closePlate() { plateOpen = false; springOpen = false; $('plate').style.display = 'none'; hudDirty = true; }
+  function closePlate() { plateOpen = false; plateSrc = null; springOpen = false; $('plate').style.display = 'none'; hudDirty = true; }
   function plateGear(sl) {
-    const a = P.eq[sl], i = P.bag.indexOf('iron'); if (!a || i < 0 || (a.plate || 0) >= upCap()) return false;
-    P.bag.splice(i, 1); stats.items++; a.def++; a.plate = (a.plate || 0) + 1; bagSel = null; hudDirty = true;
+    const a = P.eq[sl], i = P.bag.indexOf('iron'), gr = plateSrc && plateSrc.n() > 0; if (!a || (i < 0 && !gr) || (a.plate || 0) >= upCap()) return false;
+    if (gr) plateSrc.take(); else P.bag.splice(i, 1); stats.items++; a.def++; a.plate = (a.plate || 0) + 1; bagSel = null; hudDirty = true;
     const w = toWorld(guy.q, guy.r); burst(w.x, w.y - 12, 16, ['#c8d0e0', '#ffffff', '#ffb04a'], 40, -30, 10); toast(a.name + ' reinforced: DEF ' + a.def); return true;
   }
   function renderPlate() {
-    if (TEST || !plateOpen) return; const iron = P.bag.filter(x => x === 'iron').length, cap = upCap();
-    let h = '<h2 style="color:#c8d0e0;letter-spacing:3px">REINFORCE ARMOR</h2><div class="note" style="margin:0 0 10px">Each iron ore adds +1 DEF to one piece. Iron ore in your bag: <b style="color:#ffd23a">' + iron + '</b> &middot; each piece takes up to ' + cap + ' plates (more every 100 tiles).</div>';
+    if (TEST || !plateOpen) return; const gr = plateSrc ? plateSrc.n() : 0, bagI = P.bag.filter(x => x === 'iron').length, iron = bagI + gr, cap = upCap();
+    let h = '<h2 style="color:#c8d0e0;letter-spacing:3px">REINFORCE ARMOR</h2><div class="note" style="margin:0 0 10px">Each iron ore adds +1 DEF to one piece. ' + (plateSrc ? 'Iron ore here: <b style="color:#ffd23a">' + gr + '</b> (used first) &middot; in your bag: <b style="color:#ffd23a">' + bagI + '</b>' : 'Iron ore in your bag: <b style="color:#ffd23a">' + bagI + '</b>') + ' &middot; each piece takes up to ' + cap + ' plates (more every 100 tiles).</div>';
     for (const sl of ARMOR) {
       const a = P.eq[sl], lab = SLOTS.find(x => x[0] === sl)[1];
       if (!a) { h += '<div class="rec" style="align-items:center;opacity:.55"><span style="width:48px;height:48px;display:inline-flex;align-items:center;justify-content:center;border:2px dashed #556;border-radius:6px;font-size:11px">' + lab + '</span><span class="grow"><b>' + lab + '</b><br><span style="font-size:12px">Nothing equipped</span></span></div>'; continue; }
