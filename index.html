@@ -1160,7 +1160,7 @@ body.titled .ui, body.titled .modal, body.titled #mTestBtn { visibility:hidden; 
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 151;
+  const BUILD = 152;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -2169,9 +2169,9 @@ body.titled .ui, body.titled .modal, body.titled #mTestBtn { visibility:hidden; 
     $('spYes').onclick = () => { if (!hurt) { toast('You are already at full strength. Save it for later'); return; } drinkSpring(t); closeSpring(); };
     $('spNo').onclick = () => { closeSpring(); toast('You mark the spring. Return any time to heal'); };
   }
-  let floatOn = true; try { floatOn = localStorage.getItem('hexfloat') !== '0'; } catch (e) {}
+  try { localStorage.removeItem('hexfloat'); } catch (e) {}   // tiles used to bob up and down; they stay still now
   let holdInfo = false; try { holdInfo = localStorage.getItem('hexholdinfo') === '1'; } catch (e) {}
-  const bobA = (t) => floatOn ? mBob : 0;
+  const bobA = () => 0;
   let autoEq = true; try { autoEq = localStorage.getItem('hexautoeq') !== '0'; } catch (e) {}
   function autoEquip(t) {
     if (!autoEq || !t || !t.loot || B) return; let any = true, n = 0;
@@ -3522,6 +3522,8 @@ body.titled .ui, body.titled .modal, body.titled #mTestBtn { visibility:hidden; 
     }
   };
   const varOf = (t) => Math.floor(hash(t.q * 7.13 + t.r * 13.7) * 4);
+  // a new hex comes up solid from just below its place and settles in; it is never see-through, so nothing shows through it
+  const BORN = .3, bornDrop = (t) => { const k = clamp((gt - t.born) / BORN, 0, 1); return k < 1 ? 13 * (1 - k) * (1 - k) * (1 - k) : 0; };
   const elev = (t) => t && t.type === 'cliffup' ? 25 : 0;
   const TOPH = Math.ceil(R * SQ), TW = 2 * R + 8, TH = TOPH * 2 + T + 40, OX = R + 4, OY = TOPH + 3;
   const inHex = (n, m) => Math.abs(m) <= .866 && 1.732 * Math.abs(n) + Math.abs(m) <= 1.732;
@@ -4916,13 +4918,12 @@ body.titled .ui, body.titled .modal, body.titled #mTestBtn { visibility:hidden; 
         else if (hv) { outlineHex(Math.round(w.x) + ox, Math.round(w.y) + oy, Math.sin(gt * 6) > 0 ? '#ffffff' : '#9fe8ff', 'rgba(140,255,170,0.14)'); glow(Math.round(w.x) + ox, Math.round(w.y) + oy, 30, '#7dff8f', .3); }
         else if (mistCap()) { outlineHex(Math.round(w.x) + ox, Math.round(w.y) + oy, pul > .5 ? '#5a2a7a' : '#40205a', 'rgba(60,20,90,0.35)'); }
         else outlineHex(Math.round(w.x) + ox, Math.round(w.y) + oy, pul > .5 ? 'rgba(255,255,255,.85)' : 'rgba(255,255,255,.6)', 'rgba(255,255,255,.13)'); }
-      else { const t = it.t, k = Math.min(1, (gt - t.born) / .45), drop = k < 1 ? -Math.round(30 * (1 - k) * (1 - k)) : 0;
+      else { const t = it.t, drop = bornDrop(t);
         const cx = it.w.x + ox, cy = it.w.y + oy + bobA(t) + drop;
-        if (k < 1) G.globalAlpha = k;
         if (elev(t)) drawTile(t, cx, cy);
         drawObject(t, cx, cy);
         G.globalAlpha = 1;
-        if (hoverT === t) outlineHex(cx, cy - elev(t), monAt(t.q, t.r) ? '#ff5a4a' : blocked(t) ? '#ff9a3a' : '#ffe14a');
+        if (hoverT === t) outlineHex(cx, cy - drop - elev(t), monAt(t.q, t.r) ? '#ff5a4a' : blocked(t) ? '#ff9a3a' : '#ffe14a');
         if (S.cp === t && t !== ct) glow(cx, cy, 34, '#5ad0ff', .12); }
     } catch (er) { drawErr(er); } }
     if (warpMode) {
@@ -6227,7 +6228,6 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
         '<button class="act" data-mt="music" style="min-width:260px">Music<small>volume, save and export tracks</small></button>' +
         '<button class="act" data-mt="guide" style="min-width:260px">How to play</button>' +
         '<button class="act" id="openZC" style="min-width:260px">More games at zerocrunch.ca<small>opens in a new tab</small></button>' +
-        '<button class="act' + (floatOn ? ' hot' : '') + '" id="setFloat" style="min-width:260px">Floating tiles: ' + (floatOn ? 'ON' : 'OFF') + '<small>hexes gently bob up and down</small></button>' +
         '<button class="act' + (holdInfo ? ' hot' : '') + '" id="setHold" style="min-width:260px">Long press for info: ' + (holdInfo ? 'ON' : 'OFF') + '<small>press and hold a button, item or slot to read about it</small></button>' +
         '<button class="act' + (hallMine ? ' hot' : '') + '" id="setHallMine" style="min-width:260px">Hall of Greats: ' + (hallMine ? 'all my runs' : 'best run per player') + '<small>how your own runs appear on the board</small></button>' +
         '<button class="act' + (autoEq ? ' hot' : '') + '" id="setAutoEq" style="min-width:260px">Auto-equip better gear: ' + (autoEq ? 'ON' : 'OFF') + '<small>picks up and wears gear that beats what you have</small></button>' +
@@ -6260,7 +6260,6 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
     if (t.closest('#endRun')) { endArm = true; return renderMenu(); }
     if (t.closest('#openZC')) { window.open('https://zerocrunch.ca', '_blank', 'noopener'); return; }
     if (t.closest('#setHold')) { holdInfo = !holdInfo; document.body.classList.toggle('holdinfo', holdInfo); try { localStorage.setItem('hexholdinfo', holdInfo ? '1' : '0'); } catch (e) {} return renderMenu(); }
-    if (t.closest('#setFloat')) { floatOn = !floatOn; try { localStorage.setItem('hexfloat', floatOn ? '1' : '0'); } catch (e) {} return renderMenu(); }
     if (t.closest('#setHallMine')) { setHallMine(!hallMine); return renderMenu(); }
     if (t.closest('#setAutoEq')) { autoEq = !autoEq; try { localStorage.setItem('hexautoeq', autoEq ? '1' : '0'); } catch (e) {} return renderMenu(); }
     if (t.closest('#endNo')) { endArm = false; return renderMenu(); }
@@ -6991,7 +6990,7 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
   }
   async function mLoad() { mIcons(); await mCore(); try { await Promise.all(Object.keys(MXD.s).filter(n => n.startsWith('G_')).map(async n => { MG[n] = await mDecode(n); })); } catch (e) { console.error(e); } window.__MXOK = true; for (const k in GIC) delete GIC[k]; hudDirty = true; lockDirty = true; miniT = 9; }
   const mSp = (n, k, now) => mGet(n, k, now);
-  function mPut(n, x, y, k, a, flip) { const c = mSp(n, k); if (c.stub) return null; const f = fadeA('X' + n); lpFeet(c, x, y, !!flip, 1, 1, Math.min(f, a === undefined ? 1 : a)); return c; }
+  function mPut(n, x, y, k, a, flip) { const c = mSp(n, k); if (c.stub) return null; lpFeet(c, x, y, !!flip, 1, 1, a === undefined ? 1 : a); return c; }
   function texPump() { TQ.length = 0; TQS.clear(); }
   function silC(c, col) { return c.stub ? c : silC0(c, col); }
   function drawHi(c, x, y, w, h) { if (!c || c.stub) return; G.imageSmoothingEnabled = true; G.drawImage(c, x, y, w, h); G.imageSmoothingEnabled = false; }
@@ -7004,21 +7003,22 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
   function mTileN(t) { const pk = palKey(t); if (t.type === 'chasm' || t.type === 'bridge') return 'T_chasm_' + (pk === 'cave' || pk === 'crys' ? 'cave' : 'grass'); const p2 = pk === 'grass' ? pk + mRegion(t.q, t.r) : pk; return 'T_' + p2 + '_' + varOf(t) % (MXD.v[p2] || 1); }
   function drawTile(t, cx, cy) { if (!TEST) lpFeet(mGet(mTileN(t)), cx, cy, false); }
   // the ground is painted once onto one large sheet that slides with you, and only repainted when something on it changes
-  const GL = { c: null, x: 0, y: 0, w: 0, h: 0, s: 0, map: new Map(), size: 0, of: null }, GLM = 110; var mBob = 0;
+  const GL = { c: null, x: 0, y: 0, w: 0, h: 0, s: 0, map: new Map(), size: 0, of: null }, GLM = 110;
   function mGround(list, ox, oy) {
-    const s = scale * dpr, vx = -ox, vy = -oy; mBob = Math.round(Math.sin(mNow() * 1.5) * 1.8 * s) / s; const bob = floatOn ? mBob : 0, born = [];
+    const s = scale * dpr, vx = -ox, vy = -oy; const bob = 0, born = [];
     let need = !GL.c || GL.s !== s || GL.w !== W || GL.h !== H || GL.of !== tiles || tiles.size < GL.size || vx < GL.x || vy < GL.y || vx > GL.x + 2 * GLM || vy > GL.y + 2 * GLM;
-    for (const it of list) { if (!it.t || elev(it.t)) continue; if (gt - it.t.born < .45) born.push(it); else if (!need && GL.map.get(it.t) !== mTileN(it.t)) need = true; }
+    for (const it of list) { if (!it.t || elev(it.t)) continue; if (gt - it.t.born < BORN) born.push(it); else if (!need && GL.map.get(it.t) !== mTileN(it.t)) need = true; }
     if (need) {
       const cw = Math.ceil((W + 2 * GLM) * s), ch = Math.ceil((H + 2 * GLM) * s); if (!GL.c) GL.c = mkC(cw, ch); if (GL.c.width !== cw || GL.c.height !== ch) { GL.c.width = cw; GL.c.height = ch; }
       GL.s = s; GL.w = W; GL.h = H; GL.of = tiles; GL.size = tiles.size; GL.x = Math.round((vx - GLM) * s) / s; GL.y = Math.round((vy - GLM) * s) / s; GL.map.clear(); const g = GL.c.getContext('2d'), L = [];
       g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cw, ch); g.setTransform(s, 0, 0, s, -GL.x * s, -GL.y * s); g.imageSmoothingQuality = 'high';
-      for (const t of tiles.values()) { if (elev(t) || gt - t.born < .45) continue; const w = toWorld(t.q, t.r); if (w.x < GL.x - 50 || w.x > GL.x + W + 2 * GLM + 50 || w.y < GL.y - 60 || w.y > GL.y + H + 2 * GLM + 40) continue; L.push([w.y, w.x, t]); }
+      for (const t of tiles.values()) { if (elev(t) || gt - t.born < BORN) continue; const w = toWorld(t.q, t.r); if (w.x < GL.x - 50 || w.x > GL.x + W + 2 * GLM + 50 || w.y < GL.y - 60 || w.y > GL.y + H + 2 * GLM + 40) continue; L.push([w.y, w.x, t]); }
       L.sort((a, b) => a[0] - b[0]); const p = G; G = g; for (const [y, x, t] of L) { const n = mTileN(t), c = mGet(n); lpFeet(c, x, y, false); GL.map.set(t, c.stub || c.m < Math.min(4.4, artM) * .8 ? '' : n); } G = p;
     }
     G.save(); G.setTransform(1, 0, 0, 1, 0, 0); G.drawImage(GL.c, Math.round((GL.x + ox) * s), Math.round((GL.y + oy + bob) * s)); G.restore();
-    if (born.length) { const re = new Set(); for (const b of born) { const k = Math.min(1, (gt - b.t.born) / .45), dr = -30 * (1 - k) * (1 - k); G.globalAlpha = Math.max(0, k); lpFeet(mGet(mTileN(b.t)), b.w.x + ox, b.w.y + oy + bob + dr, false, 1, 1, Math.max(0, k)); for (const o of list) if (o.t && !elev(o.t) && !born.includes(o) && o.w.y > b.w.y + 1 && o.w.y < b.w.y + 75 && Math.abs(o.w.x - b.w.x) < 80) re.add(o); }
-      G.globalAlpha = 1; for (const o of [...re].sort((a, b) => a.w.y - b.w.y)) lpFeet(mGet(mTileN(o.t)), o.w.x + ox, o.w.y + oy + bob, false); }
+    if (born.length) { const re = new Set(), im = born.map(b => [b, mGet(mTileN(b.t))]); G.save(); G.beginPath(); for (const [b, c] of im) G.rect(b.w.x + ox - c.ax - 1, b.w.y + oy - c.ay - 3, c.uw + 2, c.uh + 20); G.clip();   // only touch the space the new hex covers
+      im.sort((a, b) => a[0].w.y - b[0].w.y); for (const [b, c] of im) { lpFeet(c, b.w.x + ox, b.w.y + oy + bob + bornDrop(b.t), false); for (const o of list) if (o.t && !elev(o.t) && !born.includes(o) && o.w.y > b.w.y + 1 && o.w.y < b.w.y + 75 && Math.abs(o.w.x - b.w.x) < 80) re.add(o); }
+      for (const o of [...re].sort((a, b) => a.w.y - b.w.y)) lpFeet(mGet(mTileN(o.t)), o.w.x + ox, o.w.y + oy + bob, false); G.restore(); }
     let n = 0; G.save(); G.lineCap = 'round'; G.strokeStyle = '#d8f4ff'; G.lineWidth = .55;
     for (const it of list) { if (!it.t || n > 9) continue; const t = it.t, pk = palKey(t); if (pk !== 'water' && pk !== 'deep' && pk !== 'spring' && pk !== 'cpool') continue; n++; const cx = it.w.x + ox, cy = it.w.y + oy + bob;
       for (let i = 0; i < 3; i++) { const p = (gt * .22 + hash(t.q * 3 + t.r * 7 + i)) % 1, x = cx - 15 + hash(i * 5 + t.q) * 26 + p * 5, y = cy - 2 + hash(i * 9 + t.r) * 9; G.globalAlpha = Math.sin(p * Math.PI) * .5; G.beginPath(); G.moveTo(x - 3, y); G.quadraticCurveTo(x, y - 1, x + 3, y); G.stroke(); } }
@@ -7035,7 +7035,7 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
   }
   function ob(k, w, h, ax, ay, fn, x, y, ol, sw) {
     if (TEST) return obj(k, w, h, ax, ay, fn, x, y, ol, sw);
-    const n = mName(k), c = mGet(n); if (c.stub) return; const a = fadeA('X' + n) * G.globalAlpha;
+    const n = mName(k), c = mGet(n); if (c.stub) return; const a = G.globalAlpha;
     if (sw) { G.save(); G.translate(x, y); G.transform(1, 0, -sw / Math.max(10, c.ay), 1, 0, 0); G.translate(-x, -y); lpFeet(c, x, y, false, 1, 1, a); G.restore(); } else lpFeet(c, x, y, false, 1, 1, a);
   }
   function drawObject(t, cx, cy) {
@@ -7308,6 +7308,7 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
   function warmScan() {
     if (TEST || !S || S.state !== 'play' || !window.__MXOK || mBusy() > 6) return; let near = false;
     for (const m of mons.values()) { const d = hd(m.q - guy.q, m.r - guy.r); if (d <= 3) { near = true; warmBattle(m.base, m.boss, d <= 1); } }
+    { let n = 0; for (const k of warmScan.T || (warmScan.T = Object.keys(MXD.s).filter(x => x.startsWith('T_')))) if (n < 6) { const e = MT.get(k + '|1'); if (!e || !e.c) { mGet(k); n++; } } }   // ground pictures ready before they are needed
     for (const p of ['w0', 'w1', 'w2', 'w3']) heroPose(p, false); { let n = 0; for (const d of ['D', 'U', 'R']) for (const p of ['i', 'w0', 'w1', 'w2', 'w3']) if (n < 4) { const e = MT.get(mHeroKey(p + d)); if (!e || !e.c) { heroPose(p + d, false); n++; } } } { let n = 0; for (const p of near ? swPoses() : ['bi', 'bs']) if (n < 1 && !heroReady(p)) { heroPose(p, true); n++; } } mBgGet(mBgName(curTile()));
   }
   function mTrim() { const L = [...MT].filter(([, e]) => e.bat && e.c && !e.p); if (L.length < 52) return; L.sort((a, b) => a[1].u - b[1].u); const t = mNow(); for (const [k, e] of L.slice(0, L.length - 40)) if (t - e.u > 5) { MT.delete(k); if (e.c.close) e.c.close(); } }
