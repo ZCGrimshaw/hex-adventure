@@ -979,13 +979,14 @@ body.titled .ui, body.titled .modal, body.titled #mTestBtn { visibility:hidden; 
     const w = toWorld(t.q, t.r); burst(w.x, w.y - 10, 40, p.kind === 'bog' ? ['#7dff8f', '#ffffff', '#c8ff9a'] : ['#ffb04a', '#ffffff', '#ffe14a'], 80, -40); flash = .4; hudDirty = true;
     cheer('path', p.kind === 'bog' ? 'The bog is cleansed!' : 'The frozen waste thaws!', [p.kind === 'bog' ? 'You pull the old lever and clean water washes the poison away' : 'You light the great brazier and warmth rolls back across the ice', 'The path behind you is safe to walk now', 'The treasure here is yours'], p.kind === 'bog' ? '&#127807;' : '&#128293;');
   }
-  const candAt = (q, r, R) => pathOk(q, r) && (!(S && S.cave && S.cave.town) || !!(S.cave.plan && S.cave.plan[key(q, r)])) && !tiles.has(key(q, r)) && (!R || !nearBlock(q, r, R)) && DIRS.some(([a, b]) => { const t = tiles.get(key(q + a, r + b)); return !!t && !blocked(t); });
+  const candAt = (q, r, R) => (R < 0 || pathOk(q, r)) && (!(S && S.cave && S.cave.town) || !!(S.cave.plan && S.cave.plan[key(q, r)])) && !tiles.has(key(q, r)) && (!R || !nearBlock(q, r, R)) && DIRS.some(([a, b]) => { const t = tiles.get(key(q + a, r + b)); return !!t && !blocked(t); });
   function lockCheck() {   // only hexes you can actually walk to count: flood out from where you stand
     lockDirty = false; const st = tiles.get(key(guy.q, guy.r)); if (!st) { lockLvl = LOCKR; return; }
     const seen = new Set([key(st.q, st.r)]), reach = [st];
     for (let i = 0; i < reach.length; i++) { const t = reach[i]; for (const [a, b] of DIRS) { const k = key(t.q + a, t.r + b), n = tiles.get(k); if (n && !blocked(n) && !seen.has(k)) { seen.add(k); reach.push(n); } } }
     for (let R = LOCKR; R > 0; R--) { for (const t of reach) for (const [a, b] of DIRS) if (candAt(t.q + a, t.r + b, R)) { lockLvl = R; return; } }
-    lockLvl = 0;
+    lockLvl = 0; for (const t of reach) for (const [a, b] of DIRS) if (candAt(t.q + a, t.r + b, 0)) return;
+    lockLvl = -1;   // last resort: even the land beside an unfinished bog or waste crossing opens up
   }
   let lockAt = '';
   // why can't I go there? the sealed hex names the blocker that holds the key to it
@@ -1160,7 +1161,7 @@ body.titled .ui, body.titled .modal, body.titled #mTestBtn { visibility:hidden; 
     rpc('hx_board_v2', { p_player: PID, p_mine_all: hallMine, p_limit: 200, p_classic: hallClassic }).catch(() => rpc('hx_board_view', { p_player: PID, p_mine_all: hallMine, p_limit: 200 })).catch(() => rpc('hx_board', { p_player: PID })).then(j => { el.innerHTML = hallTable(j); const b = el.querySelector('[data-hallmine]'); if (b) b.onclick = () => { setHallMine(!hallMine); loadBoard(el); }; const c = el.querySelector('[data-hallclassic]'); if (c) c.onclick = () => { hallClassic = !hallClassic; loadBoard(el); }; }).catch(() => { el.innerHTML = '<div class="note">Could not reach the Hall of Greats. Check your connection.</div>'; });
   }
   // ---------- live updates: spot a new version, save, reload, carry on ----------
-  const BUILD = 152;
+  const BUILD = 153;
   let updT = 0, updShown = false, updBlock = false;
   // if a reload still serves the old file (a stale cache), do not trap the player in a loop: try once per build per tab
   const triedUpd = (n) => { try { return sessionStorage.getItem('hxUpd') === String(n); } catch (e) { return false; } };
@@ -1308,12 +1309,12 @@ body.titled .ui, body.titled .modal, body.titled #mTestBtn { visibility:hidden; 
   // monsters scale with both how far you have explored and your own level
   // monster level follows how far you have explored, never your own level: every level you gain is a real step ahead
   const expLvl = (d) => 1 + Math.min(d, 150) / 9 + Math.max(0, d - 150) / 20;
-  const scaleL = (d) => Math.max(1, Math.round(d <= 150 ? 1 + d / 24 : 7.25 + (d - 150) / 15));   // matches how fast real players level: about level 4 by tile 70
+  const scaleL = (d) => Math.max(1, Math.round(d <= 150 ? 1 + d / 24 : 7.25 + (d - 150) / 19));   // matches how fast real players level: about level 4 by tile 70
   // past tile 200 monsters also answer your gear: the more your attack + defence outruns what your level alone would give, the tougher they get (ramps in over 100 tiles)
   function gearBoost(d) {
     if (!P || d <= 200 || S.cave) return 0;
     const exp = 3 + 2.4 * P.lvl + 2 * P.lvl, have = pAtk() + pDef();
-    return Math.min(1.5, Math.max(0, have / exp - 1)) * Math.min(1, (d - 200) / 100);
+    return Math.min(1.5, Math.max(0, have / exp - 1)) * .6 * Math.min(1, (d - 200) / 250);
   }
   const gearUp = (m, d) => { const gb = gearBoost(d); if (gb) { m.maxHp = Math.round(m.maxHp * (1 + gb)); m.hp = m.maxHp; m.atk *= 1 + gb * .8; m.def *= 1 + gb * .5; } };
   function makeMonster(d, o) {
@@ -1321,9 +1322,9 @@ body.titled .ui, body.titled .modal, body.titled #mTestBtn { visibility:hidden; 
     const av = MON.filter(m => m.d <= d), base = o.base || pick(rnd() < 0.75 ? av.slice(-4) : av);
     // a monster found on a newly revealed tile is built around you: your level -1 to +2, with the world's depth as a floor so it never falls far behind
     const L = Math.max(1, (o.fromTile && P && !S.cave ? Math.max(P.lvl + pick([-1, 0, 0, 1, 1, 2]), scaleL(d) - 2) : scaleL(d) + pick([-1, 0, 0, 1])) + (o.lv || 0));
-    const elite = !!o.elite || (d > 60 && rnd() < Math.min(.2, .06 + d / 2500)), late = Math.min(.25, Math.max(0, d - 150) / 1200);
+    const elite = !!o.elite || (d > 60 && rnd() < Math.min(.2, .06 + d / 2500)), late = Math.min(.25, Math.max(0, d - 90) / 700);
     const m = { name: (elite && base !== MIMIC ? 'Elite ' : '') + base.n, base, L, elite, trait: base.t, heldXp: 0, cool: 0,
-      maxHp: Math.round((10 + 6 * L) * base.hp * (elite ? 1.7 : 1) * (1 + late)), atk: (3 + 1.75 * L) * base.atk * (elite ? 1.25 : 1) * (1 + late), def: .8 * L * base.def,
+      maxHp: Math.round((10 + 6 * L) * base.hp * (elite ? 1.7 : 1) * (1 + late)), atk: (3 + 1.75 * L) * (base.atk < 1.1 ? base.atk + (1.1 - base.atk) * Math.min(1, Math.max(0, d - 50) / 100) : base.atk) * (elite ? 1.25 : 1) * (1 + late), def: .8 * L * base.def,
       roam: d >= 101 && rnd() < Math.min(.5, .15 + (d - 101) / 600) };
     m.hp = m.maxHp; m.xp = Math.round((6 + 5 * L) * (base.hp + base.atk) / 2 * (elite ? 2.5 : 1)); m.gold = ri(1, 4) + L * (elite ? 4 : 1);
     gearUp(m, d); m.el = BASEEL[base.n] || '';
@@ -1479,7 +1480,7 @@ body.titled .ui, body.titled .modal, body.titled #mTestBtn { visibility:hidden; 
   }
 
   const caveFull = () => !!S.cave && !S.cave.town && S.cave.n >= S.cave.max;
-  const mistCap = () => !S.cave && !!S.boss && !S.boss.dead && S.revealed >= S.boss.cap;
+  const mistCap = () => !S.cave && !!S.boss && !S.boss.dead && S.revealed >= S.boss.cap && (S.boss.open || !S.boss.forced.length);   // never close in before every gate piece has turned up
   const curD = () => S.cave ? S.cave.d + S.cave.n : S.revealed;
   const gemBal = () => S.gems - (S.gemsSpent || 0);
   function addGems(n, why) {
@@ -1850,7 +1851,7 @@ body.titled .ui, body.titled .modal, body.titled #mTestBtn { visibility:hidden; 
   function makeBoss(def, d, tier) {
     const L = scaleL(d) + 1, base = { n: def.n, s: def.s, c: def.c, hp: def.hp, atk: def.atk, def: def.def, t: '' };
     const m = { name: (tier ? 'Ancient ' : '') + def.n, base, L, elite: false, boss: true, moves: def.moves, trait: '', heldXp: 0, cool: 0, roam: false,
-      maxHp: Math.round((12 + 6 * L) * def.hp * (1 + tier * .3)), atk: (3 + 1.75 * L) * def.atk * (1 + tier * .2), def: .8 * L * def.def };
+      maxHp: Math.round((12 + 6 * L) * def.hp * (S.bossN === 1 ? 1.35 : 1) * (1 + tier * .3)), atk: (3 + 1.75 * L) * def.atk * (S.bossN === 1 ? 1.25 : 1) * (1 + tier * .2), def: .8 * L * def.def };
     gearUp(m, d);
     m.hp = m.maxHp; m.xp = Math.round((6 + 5 * L) * 5); m.gold = 40 + L * 8; m.el = BASEEL[def.n] || ''; return m;
   }
@@ -1863,6 +1864,12 @@ body.titled .ui, body.titled .modal, body.titled #mTestBtn { visibility:hidden; 
     else { const o = pick(OFFERINGS); b.offer = o.need; b.forced = o.tiles.slice(); b.need = 1; }
     b.cap = d + b.forced.length * 3 + 14;
     S.boss = b; S.bossN++;
+  }
+  function gateMiss() {   // raw goods the gate still needs that you do not have
+    const b = S.boss, out = []; if (!b || b.open || b.gate === 'wardens') return out; const has = (k) => countOf(k, true), RAW = { cooked: ['fish'], torch: ['wood', 'flint'], bomb: ['flint', 'iron', 'stone'], rope: ['vine'] };
+    if (b.gate === 'braziers') { if (!has('torch')) for (const k of ['wood', 'flint']) if (has(k) < 3 - b.have) out.push(k); return out; }
+    for (const k in b.offer) if (has(k) < b.offer[k]) { if (!RAW[k]) out.push(k); else { const n = k === 'rope' ? 2 : 1, a = RAW[k].filter(x => has(x) < n + (b.offer[x] || 0)); out.push(...(a.length ? a : [])); } }
+    return out;
   }
   function gateText() {
     const b = S.boss; if (!b) return '';
@@ -1891,7 +1898,8 @@ body.titled .ui, body.titled .modal, body.titled #mTestBtn { visibility:hidden; 
     if (S.cave) return caveReveal(q, r, quiet);
     if (mistCap()) { if (!quiet) toast('A dark mist blocks the way. Defeat ' + S.boss.m.name + ' to push further'); return null; }
     const t = genTile(q, r);
-    tiles.set(key(q, r), t); S.revealed++; eggTick(); if (P.hire) P.hire.left--;   // hired help is paid per tile revealed, not per step if (!S.cave) { const eq = Object.values(P.eq).filter(Boolean).length; if (eq > (S.eqN || 0)) S.gearDry = 0; else S.gearDry = (S.gearDry || 0) + 1; S.eqN = eq; }
+    tiles.set(key(q, r), t); S.revealed++; eggTick(); if (P.hire) P.hire.left--;   // hired help is paid per tile revealed, not per step
+    if (!S.cave) { const eq = Object.values(P.eq).filter(Boolean).length; if (eq > (S.eqN || 0)) S.gearDry = 0; else S.gearDry = (S.gearDry || 0) + 1; S.eqN = eq; }
     if (S.revealed % 100 === 0 && S.revealed / 100 > (S.miles || 0)) { S.miles = S.revealed / 100; if (S.miles <= 5) cheer('mile', S.revealed + ' tiles explored!', ['A milestone few adventurers ever reach', 'Gear can now be reforged, sharpened and plated up to +' + upCap()], '&#127942;'); }
     if (S.revealed === SEE_AT) { cheer('see', 'You can now make seeing stones!', ['Craft one from a crystal and a stone', 'Throw it up to ' + SEE_R + ' hexes away and the land around it is revealed'], '&#128065;'); toast('Seeing stones unlocked! Craft one (a crystal and a stone) and throw it to reveal hexes'); }
     if (S.revealed % 2 === 0) P.mp = Math.min(maxMP(), P.mp + 1 + sk('flow'));
@@ -2451,7 +2459,25 @@ body.titled .ui, body.titled .modal, body.titled #mTestBtn { visibility:hidden; 
   }
   // a burning campfire (or lit brazier) melts any ice block touching it
   function meltAround(t, how) { let n = 0; for (const [a, b] of DIRS) { const i = tiles.get(key(t.q + a, t.r + b)); if (i && i.type === 'ice') { meltIce(i, how); n++; } } return n; }
+  // strong monsters can end up standing on every way out. If you stay boxed in for about 15 seconds, one of them wanders off
+  let boxN = 0;
+  function boxedBy() {   // null = you can get somewhere without a fight, else the monsters in the way
+    const seen = new Set([key(guy.q, guy.r)]), Q = [[guy.q, guy.r]], wall = new Set(), mist = mistCap(), L = S.boss && S.boss.lair;
+    for (let i = 0; i < Q.length; i++) for (const [a, b] of DIRS) { const q = Q[i][0] + a, r = Q[i][1] + b, k = key(q, r), t = tiles.get(k);
+      if (mist ? q === L.q && r === L.r : !t && isCand(q, r)) return null;
+      if (!t || seen.has(k) || blocked(t)) continue; const m = mons.get(k); if (m) { wall.add(m); continue; }
+      if (S.cave && t.type === 'caveexit') return null; seen.add(k); Q.push([q, r]); }
+    return { wall: [...wall], seen };
+  }
+  function boxTick() {
+    if (S.cave && S.cave.town) return; const x = boxedBy(); if (!x || !x.wall.length) { boxN = 0; return; } if (++boxN < 3) return;
+    const ok = x.wall.filter(m => !m.boss && !m.guardian && !m.dnest), c = ok.filter(m => !m.warden && !m.quest), m = pick(c.length ? c : ok); if (!m) return;
+    const far = [...tiles.values()].filter(t => !blocked(t) && !monAt(t.q, t.r) && !x.seen.has(key(t.q, t.r)) && !SPECIAL[t.type] && !['lair', 'sigil', 'brazier', 'caveexit'].includes(t.type) && hd(t.q - guy.q, t.r - guy.r) >= 3);
+    if (!far.length) return; far.sort((a, b) => hd(a.q - m.q, a.r - m.r) - hd(b.q - m.q, b.r - m.r)); const t = pick(far.slice(0, 12));
+    mons.delete(key(m.q, m.r)); placeMon(m, t.q, t.r); m.roam = false; m.hunted = false; m.huntS = stats.steps + ri(40, 70); hudDirty = true; toast(m.name + ' loses interest and wanders off');
+  }
   function fireTick() {
+    boxTick();
     for (const t of [...tiles.values()]) {
       if ((t.type === 'campfire' && gt <= (t.fireUntil || 0)) || (t.type === 'brazier' && t.lit)) meltAround(t, 'The heat of the fire');
       if (t.regrow && gt > t.regrow.at && (t.type === 'grass' || t.type === 'rubble') && !monAt(t.q, t.r) && !(t.q === guy.q && t.r === guy.r)) { t.type = t.regrow.type; t.units = t.type === 'crystal' ? 1 : resU(t.type); t.stump = false; t.regrow = null; { const p = toWorld(t.q, t.r); burst(p.x, p.y - 8, 10, t.type === 'crystal' ? ['#9fe8ff', '#ffffff'] : t.type === 'ore' || t.type === 'flint' ? ['#9a9ea8', '#d8d8e0'] : ['#7dff8f', '#3fb85a'], 18, -26, 6); } }
@@ -2928,7 +2954,7 @@ body.titled .ui, body.titled .modal, body.titled #mTestBtn { visibility:hidden; 
   const elNote = () => { const n = B && B.elNote; if (B) B.elNote = ''; return n ? ' ' + n : ''; };
   function hitMon(d, col) { d = Math.max(1, Math.round(d)); const hp0 = B.m.hp; B.m.hp = Math.max(0, B.m.hp - d); stats.dealt += d; mHitM(d, hp0); fx(d, 'm', col || '#ffffff'); return d; }
   function hitPlayer(mult, verb) {
-    const m = B.m; let d = Math.max(1, Math.round(m.atk * mult * (.85 + .3 * rnd()) - pDef() * .5));
+    const m = B.m; const raw = m.atk * mult * (.85 + .3 * rnd()); let d = Math.max(1, Math.round(Math.max(raw - pDef() * .5, raw * .3)));
     if (B.defend) d = Math.max(1, Math.round(d * (P.eq.shield ? .3 : .45)));
     if (sk('ward') && P.mp > 0) d = Math.max(1, Math.round(d * (1 - Math.min(.75, .08 * sk('ward')))));
     if (fullObs() && mel(m) === 'fire') d = Math.max(1, Math.round(d * .7));
@@ -3095,7 +3121,8 @@ body.titled .ui, body.titled .modal, body.titled #mTestBtn { visibility:hidden; 
     { const e = mel(m); if (e && (m.elite || m.boss || m.guardian || rnd() < .6)) { const n = m.boss || m.guardian ? 3 : m.elite ? 2 : 1; P.ess[e] = (P.ess[e] || 0) + n; blog('+' + n + ' ' + ELS[e].n.toLowerCase() + ' essence (enchanters use it).'); } }
     if (S.keyDue && rnd() < (m.boss || m.guardian ? 1 : m.base.d >= 90 ? .6 : m.elite ? .45 : 0)) { S.keyDue = false; t.loot.push({ kind: 'item', id: 'key' }); blog('A powerful foe like this guarded an old key!'); }
     if (m.mist && S.boss && !S.boss.open) { const b = S.boss, o = b.offer || {}, pool = b.gate === 'braziers' ? ['wood', 'flint'] : b.gate === 'wardens' ? ['hpot', 'meat'] : Object.keys(o).map(k => ({ cooked: 'fish', torch: pick(['wood', 'flint']), bomb: pick(['flint', 'iron', 'stone']), rope: 'vine' })[k] || k);
-      t.loot.push({ kind: 'item', id: pick(pool) }); if (rnd() < .5) t.loot.push({ kind: 'item', id: pick(pool) }); blog('The mist creature leaves something behind.'); }
+      const miss = gateMiss(), pl = miss.length ? miss : pool;   // whatever the gate still needs comes first
+      t.loot.push({ kind: 'item', id: pick(pl) }); if (rnd() < .5) t.loot.push({ kind: 'item', id: pick(pl) }); blog('The mist creature leaves something behind.'); }
     if (m.warden && S.boss) { const sg = m.sigil ? tiles.get(m.sigil) : (t.type === 'sigil' ? t : null); if (sg && sg.type === 'sigil') awakenSigil(sg); }
     if (m.guardian) {
       stats.guardians++; t.type = 'dendone'; const n = ri(2, 4) + sk('gems'); later(() => addGems(n, 'The guardian\'s hoard!'), 700);
@@ -3135,6 +3162,7 @@ body.titled .ui, body.titled .modal, body.titled #mTestBtn { visibility:hidden; 
     if (m && m.spare && S.deaths < skullCap()) later(() => toast(!m.spare.after ? m.name + ' has lost interest in you. Go get your gear back safely.' : m.name + ' leaves you alone while you get your gear back. Once you have it, it will not wait long.'), 3200);
     if (inCave) { t.graveXp = (t.graveXp || 0) + half; t.grave = true; } else { m.heldXp += half; m.hp = Math.min(m.maxHp, m.hp + Math.round((m.maxHp - m.hp) * .5)); }
     if (S.deaths >= skullCap()) return gameOver();
+    if (m && m.boss && !m.testBoss && S.boss && !S.boss.dead && S.revealed + 12 > S.boss.cap) { S.boss.cap = S.revealed + 12; later(() => toast('The mist draws back a little. You have 12 more tiles to gather strength before facing ' + m.name + ' again'), 6200); }
     guy.q = S.cp.q; guy.r = S.cp.r; const w = toWorld(guy.q, guy.r); guy.x = w.x; guy.y = w.y; guy.mv = null; guy.target = null; guy.prev = null; if (pet) { pet.q = guy.q; pet.r = guy.r; pet.x = w.x - 10; pet.y = w.y; pet.hp = pet.max; }
     P.hp = maxHP(); P.mp = maxMP(); flash = 1; cam.x = w.x; cam.y = w.y - 6; later(saveNow, 50);
     // the name is only asked for when the run ends (see gameOver)
@@ -5214,7 +5242,7 @@ body.titled .ui, body.titled .modal, body.titled #mTestBtn { visibility:hidden; 
       (P.hire ? '<div class="call bear"><b>' + P.hire.name + '</b> (' + P.hire.cls + ') · HP ' + P.hire.hp + ' / ' + P.hire.max + '<br>' + Math.max(0, P.hire.left) + ' tiles of wages left</div>' : '');
     if (S.cave && S.cave.town) st += '<div class="call cave"><b>IN ' + S.cave.name.toUpperCase() + '</b><br>' + (S.cave.room === 'castle' ? 'Walk to the throne room for a royal quest. Leave by the gate.' : S.cave.room === 'vault' ? 'A forgotten shop deep below. Leave the way you came.' : S.cave.room ? 'The crystals are listening. Leave the way you came.' : 'Walk onto a building to visit it. Leave by the town gate.') + '</div>';
     else if (S.cave) st += '<div class="call cave"><b>' + (S.cave.realm ? 'IN THE HIGHER REALM' : 'IN A CAVE') + '</b> · ' + S.cave.n + ' / ' + S.cave.max + ' explored<br>' + (S.cave.guard ? (mons.has(key(S.cave.guard.q, S.cave.guard.r)) ? 'Guardian: ' + S.cave.guard.name + ' (Lv ' + S.cave.guard.L + ')' : 'Guardian defeated!') : 'The guardian hides deeper...') + '<br>' + (S.cave.realm ? 'Return through the gate to leave' : 'Climb the rope to leave') + (!S.cave.realm && keepVisits() ? ' · held open: ' + keepVisits() + ' visit' + (keepVisits() === 1 ? '' : 's') : '') + '</div>';
-    else if (S.boss) st += '<div class="call boss"><b>BOSS: ' + S.boss.m.name + '</b><br>' + gateText() + '<br><span class="mist">' + (mistCap() ? 'The mist has closed in. Beat the boss to explore on' : 'Mist closes in at tile ' + S.boss.cap) + '</span></div>';
+    else if (S.boss) st += '<div class="call boss"><b>BOSS: ' + S.boss.m.name + '</b><br>' + gateText() + '<br><span class="mist">' + (mistCap() ? 'The mist has closed in. Beat the boss to explore on' + (gateMiss().length ? '. Mist creatures carry what you still need' : '') : 'Mist closes in at tile ' + S.boss.cap) + '</span></div>';
     else st += '<div class="call dim">Next boss around tile ' + S.nextBoss + '</div>';
     if (S.quest) { const [hv, nd, dn] = questProg(S.quest); st += '<div class="call" style="border-color:#ffd23a"><b style="color:#ffe14a">&#128081; ' + S.quest.title + '</b><br>' + (dn ? 'Done! Return to any castle throne' : hv + ' / ' + nd) + '</div>'; }
     if (P.sp) st += '<div class="call" style="border-color:#ffd23a"><b style="color:#ffe14a">' + P.sp + ' skill point' + (P.sp > 1 ? 's' : '') + ' to spend!</b> ' + (mPhone ? 'Tap the star' : 'Press K') + '</div>';
@@ -7402,7 +7430,7 @@ return {SCENES,build,Seq,Chip,info,renderSong,encodeWav,encodeMp3,buildMidi,play
   try { if (!TEST && !window.matchMedia('(max-width:760px), (max-height:500px)').matches && localStorage.getItem('hexstatmin') === '1') $('stat').classList.add('min'); } catch (_) {}
   window.__g3 = { castAt, aimSet(k) { aim = k; }, dirty() { hudDirty = true; }, startBattle, bAct, makeMonster, placeMon, charmChance, charmMon, get charm() { return P.charm; }, hallTable, skullCap, die, chestAge, openChest, get stats() { return stats; }, get mons() { return mons; }, Mus, musWant, get S() { return S; }, get P() { return P; }, get guy() { return guy; }, get tiles() { return tiles; }, get mons() { return mons; }, get B() { return B; }, get pet() { return pet; }, get stats() { return stats; },
     zoomBy, zoomReset, tapAt, get scale() { return scale; }, get sel() { return sel; }, set sel(v) { sel = v; }, pan, reveal, isCand, approach, walkInstant, actionsFor, useItem, itemOptions, bAct, threat, maxHP, maxMP, gpower, monAt, newGame, roamTick, fireTick, DIRS, askHire, makeHireling, castAt, selectSpell, befriend, petHunger, eatNow, autoEquip, itemOptions, artLost, craft, craftCheck, RECIPES, shootAt, arrowUse, sealedBy, smithCost, upCap, actionsFor, heroLP, heroSpec, lpRender, markHud: () => { hudDirty = true; }, markLock: () => { lockDirty = true; }, warmScan, WARM, TEX, MON, BOSSES, monBuildG, get bM() { return bM; }, get lockLvl() { return lockLvl; }, nearBlock, makeGear, inspectGear, monLP, MSG, musSong, spellCombo, spellHitMon, nearSpecial, openMenu, gameOver, unlocked, checkUnlocks, UNLOCKS, addGems, hireBase, hireScore, openSmith, smithUp, smithItems, gainXp, craft, craftCheck, RECIPES, bagUsed,
-    openStash, bagToStash, stashToBag, genTile, startBattle, makeMonster, placeMon, mistCap, openLair, enterCave, exitCave, gameOver, saveNow, loadSaved, rpc, PID, learnSkill, SKILLS, castAt, selectSpell, spellUse, makeBoss, BOSSES, awakenSigil, die, onEnter, askSpring, drinkSpring, setGt: (v) => { gt = v; } };
+    openStash, bagToStash, stashToBag, genTile, startBattle, makeMonster, placeMon, mistCap, openLair, enterCave, exitCave, gameOver, saveNow, loadSaved, rpc, PID, learnSkill, SKILLS, castAt, selectSpell, spellUse, makeBoss, BOSSES, awakenSigil, die, onEnter, askSpring, drinkSpring, setGt: (v) => { gt = v; }, fireTick, boxedBy, gateMiss };
   requestAnimationFrame(frame);
 })();
 </script>
